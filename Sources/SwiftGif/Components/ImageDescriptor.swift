@@ -21,7 +21,7 @@
 ///
 /// The scope of this block is the Table-based Image Data Block that
 /// follows it. This block may be modified by the Graphic Control Extension.
-public struct ImageDescriptor {
+public struct ImageDescriptor: Sendable {
     /// Gets the position, in pixels, of the top-left corner of the image,
     /// with respect to the top-left corner of the logical screen.
     /// Top-left corner of the logical screen is 0,0.

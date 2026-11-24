@@ -37,7 +37,7 @@ public final class GifDecoder {
     // Non-fatal errors raised during parsing.
     public var errors: [GifError] = []
 
-    init(data: Data) throws {
+    public init(data: Data) throws {
         let reader = ByteReaderStream(data: data)
 
         gifHeader = try GifHeader(inputStream: reader)

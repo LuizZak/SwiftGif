@@ -7,7 +7,7 @@
 /// process the Data Stream.
 /// This block is REQUIRED; exactly one Header must be present per Data
 /// Stream.
-public struct GifHeader {
+public struct GifHeader: Sendable {
     /// Gets the signature of the GIF file. Always `"GIF"` for valid GIF files.
     public var signature: String
     /// Gets the GIF file version signature.

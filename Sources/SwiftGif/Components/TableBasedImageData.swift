@@ -1,6 +1,6 @@
 import Foundation
 
-struct TableBasedImageData {
+struct TableBasedImageData: Sendable {
     let maxStackSize = 4096
     let nullCode = -1
 

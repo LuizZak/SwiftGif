@@ -5,10 +5,9 @@
 /// This block is OPTIONAL; at most one Graphic Control Extension may
 /// precede a graphic rendering block. This is the only limit to the number
 /// of Graphic Control Extensions that may be contained in a Data Stream.
-public struct GraphicControlExtension {
+public struct GraphicControlExtension: Sendable {
     /// A default Graphic Control Extension, to be used when one was not found
     /// while decoding frames.
-    nonisolated(unsafe)
     public static let defaultGce: GraphicControlExtension = GraphicControlExtension(
         blockSize: 4,
         disposalMethod: .notSpecified,
@@ -96,7 +95,7 @@ public struct GraphicControlExtension {
     /// Enumeration of disposal methods that can be found in a Graphic Control
     /// Extension.
     /// See http://www.w3.org/Graphics/GIF/spec-gif89a.txt section 23.
-    public enum DisposalMethod: Int {
+    public enum DisposalMethod: Int, Sendable {
         case notSpecified = 0
         case doNotDispose = 1
         case restoreToBackgroundColor = 2

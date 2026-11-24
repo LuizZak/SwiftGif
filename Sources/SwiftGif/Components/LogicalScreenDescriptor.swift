@@ -11,7 +11,7 @@
 // printer coordinates when a printer is used.
 // This block is REQUIRED; exactly one Logical Screen Descriptor must be
 // present per Data Stream.
-public struct LogicalScreenDescriptor {
+public struct LogicalScreenDescriptor: Sendable {
     /// The width and height, in pixels, of the logical screen where the images
     /// will be rendered in the displaying device.
     public var screenSize: Size

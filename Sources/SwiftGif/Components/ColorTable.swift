@@ -1,5 +1,5 @@
 /// A global or local color table which forms part of a GIF data stream.
-public struct ColorTable {
+public struct ColorTable: Sendable {
     /// Gets the entire color table stored in this color table.
     public var intColors: [UInt32]
 
@@ -37,11 +37,13 @@ public struct ColorTable {
     }
 
     /// Gets the color at a specified index in this color table as a ARGB integer.
+    @inlinable
     public func colorInt(index: Int) -> UInt32 {
         intColors[index]
     }
 
     /// Gets the color at a specified index in this color table.
+    @inlinable
     public func color(index: Int) -> Color {
         return Color(hex: colorInt(index: index))
     }

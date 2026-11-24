@@ -1,8 +1,6 @@
 /// Represents an internal color table color value as an ARGB color value.
-public struct Color: Hashable {
-    nonisolated(unsafe)
+public struct Color: Hashable, Sendable {
     public static let transparentBlack: Color = Color(hex: 0x00000000)
-    nonisolated(unsafe)
     public static let black: Color = Color(hex: 0xFF000000)
 
     public var alpha: UInt8

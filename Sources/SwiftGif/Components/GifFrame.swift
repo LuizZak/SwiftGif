@@ -62,7 +62,7 @@ public struct GifFrame: Sendable {
         }
 
         let backgroundColor =
-            if logicalScreenDescriptor.backgroundColorIndex == transparentColorIndex {
+            if logicalScreenDescriptor.backgroundColorIndex == transparentColorIndex || !activeColorTable.intColors.indices.contains(transparentColorIndex) {
                 Color.transparentBlack
             } else {
                 activeColorTable.color(index: transparentColorIndex)

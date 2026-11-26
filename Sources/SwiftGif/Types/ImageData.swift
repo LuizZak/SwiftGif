@@ -8,16 +8,19 @@ public struct ImageData: Sendable {
     /// Initializes a new blank image, with the given size, with all data values
     /// initialized to zero.
     public init(size: Size) {
-        self.size = size
+        let data = Data(count: size.width * size.height * 4)
 
-        data = Data(count: size.width * size.height * 4)
+        self.init(size: size, data: data)
+    }
+
+    private init(size: Size, data: Data) {
+        self.size = size
+        self.data = data
     }
 
     /// Makes a fresh copy of this image data, with independent pixel data information.
     public func copy() -> ImageData {
-        var copy = ImageData(size: size)
-        copy.data = Data(data)
-        return copy
+        ImageData(size: size, data: data)
     }
 
     public mutating func withUnsafeMutableBytes(_ closure: (_ pointer: UnsafeMutableRawBufferPointer) -> Void) {

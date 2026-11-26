@@ -161,9 +161,7 @@ public struct GifFrame: Sendable {
                     // index, or if this frame doesn't have a transparent color
                     if !hasTransparent || indexInColorTable != transparentColor {
                         if indexInColorTable < numColors {
-                            let color = colors[indexInColorTable]
-
-                            imageBuffer[dx] = color
+                            imageBuffer[dx] = colors[indexInColorTable]
                         }
                     }
 
@@ -173,8 +171,6 @@ public struct GifFrame: Sendable {
         }
 
         self.image = baseImage
-
-        // MARK: -
     }
 
     static func getBaseImage(

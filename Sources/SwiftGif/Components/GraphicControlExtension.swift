@@ -9,18 +9,12 @@ public struct GraphicControlExtension: Sendable {
     /// A default Graphic Control Extension, to be used when one was not found
     /// while decoding frames.
     public static let defaultGce: GraphicControlExtension = GraphicControlExtension(
-        blockSize: 4,
         disposalMethod: .notSpecified,
         expectsUserInput: false,
         hasTransparentColor: false,
         delayTime: 100,
         transparentColorIndex: 0
     )
-
-    /// Number of bytes in the block, after the Block Size field and up to
-    /// but not including the Block Terminator.
-    /// This field contains the fixed value 4.
-    public var blockSize: Int
 
     /// Indicates the way in which the graphic is to be treated after being displayed.
     public var disposalMethod: DisposalMethod
@@ -57,14 +51,12 @@ public struct GraphicControlExtension: Sendable {
     public var transparentColorIndex: Int
 
     internal init(
-        blockSize: Int,
         disposalMethod: GraphicControlExtension.DisposalMethod,
         expectsUserInput: Bool,
         hasTransparentColor: Bool,
         delayTime: Int,
         transparentColorIndex: Int
     ) {
-        self.blockSize = blockSize
         self.disposalMethod = disposalMethod
         self.expectsUserInput = expectsUserInput
         self.hasTransparentColor = hasTransparentColor
@@ -73,7 +65,9 @@ public struct GraphicControlExtension: Sendable {
     }
 
     init(inputStream: ByteReaderStream) throws {
-        blockSize = try Int(inputStream.readByte())
+        if try inputStream.readByte() != 4 {
+            throw GifError.dataCorrupted()
+        }
 
         let packed = PackedFields(data: try inputStream.readByte())
         guard let disposalMethod = DisposalMethod(rawValue: packed.getBits(index: 3, length: 3)) else {

@@ -11,7 +11,7 @@ import Foundation
 /// may contain from 0 to 255 data bytes. The size of the block does not
 /// account for the size byte itself, therefore, the empty sub-block is one
 /// whose size field contains 0x00.
-public struct DataBlock {
+public struct DataBlock: Sendable {
     public var blockSize: Int
     public var data: Data
 

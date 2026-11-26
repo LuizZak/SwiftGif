@@ -10,17 +10,14 @@ struct TableBasedImageData: Sendable {
         pixelIndices = Data(count: pixelCount)
 
         var inCode = 0
-        var code = 0
         var datum = 0 // Temporary storage for codes read from the input stream
         var meaningfulBitsInDatum = 0 // Number of bits of useful information held in the datum variable
         var firstCode = 0 // First code read from the stream since last clear code
         var indexInDataBlock = 0
-        var pixelIndex = 0
 
         // Number of bytes still to be extracted from the current data block
         var bytesToExtract = 0
 
-        //var prefix: [Int] = .init(repeating: 0, count: maxStackSize)
         var prefix: [4096 of Int] = .init(repeating: 0)
         var suffix: Data = Data(count: Self.maxStackSize)
         var pixelStack: Data = .init(count: pixelCount)
@@ -33,7 +30,7 @@ struct TableBasedImageData: Sendable {
         var previousCode = Self.nullCode
         var currentCodeSize = Self.getInitialCodeSize(lzwMinimumCodeSize)
 
-        code = 0
+        var code = 0
         while code < clearCode {
             suffix[code] = UInt8(code)
             code += 1
@@ -46,7 +43,7 @@ struct TableBasedImageData: Sendable {
         // stream.
         var block = DataBlock()
 
-        pixelIndex = 0
+        var pixelIndex = 0
 
         try suffix.withUnsafeMutableBytes { (suffix: UnsafeMutableRawBufferPointer) in
             try pixelIndices.withUnsafeMutableBytes { (pixelIndicesPointer: UnsafeMutableRawBufferPointer) in

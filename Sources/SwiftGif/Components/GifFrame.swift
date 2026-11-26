@@ -68,6 +68,10 @@ public struct GifFrame: Sendable {
 
         // Decode pixel data
         let pixelCount = imageDescriptor.size.width * imageDescriptor.size.height
+        if pixelCount == 0 {
+            throw GifError.dataCorrupted("Found frame with no pixel data")
+        }
+
         let tbid = try TableBasedImageData(inputStream: inputStream, pixelCount: pixelCount)
         if tbid.pixelIndices.isEmpty {
             throw GifError.dataCorrupted("Found frame with no pixel data")

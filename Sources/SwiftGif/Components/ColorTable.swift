@@ -20,19 +20,18 @@ public struct ColorTable: Sendable {
         }
 
         let buffer = try inputStream.readData(length: bytesExpected)
-        let colorsRead = bytesExpected / 3
 
-        intColors = .init(repeating: 0, count: colorsRead)
+        intColors = .init(repeating: 0, count: numberOfColors)
 
         var j = 0
-        for i in 0..<colorsRead {
+        for i in 0..<numberOfColors {
             let r = buffer[j]
             let g = buffer[j + 1]
             let b = buffer[j + 2]
 
             j += 3
 
-            intColors[i] = UInt32((255 << 24) | (r << 16) | (g << 8) | (b))
+            intColors[i] = 0xFF000000 | (UInt32(r) << 16) | (UInt32(g) << 8) | UInt32(b)
         }
     }
 

@@ -48,7 +48,6 @@ public struct GifFrame: Sendable {
 
         let transparentColorIndex = graphicControlExtension.transparentColorIndex
         let imageDescriptor = try ImageDescriptor(inputStream: inputStream)
-        var backgroundColor = Color.transparentBlack
 
         var activeColorTable: ColorTable
         if imageDescriptor.hasLocalColorTable {
@@ -60,11 +59,14 @@ public struct GifFrame: Sendable {
             } else {
                 throw GifError.dataCorrupted("Found frame with no local color table in no global color table GIF file")
             }
-
-            if logicalScreenDescriptor.backgroundColorIndex == transparentColorIndex {
-                backgroundColor = Color.transparentBlack
-            }
         }
+
+        let backgroundColor =
+            if logicalScreenDescriptor.backgroundColorIndex == transparentColorIndex {
+                Color.transparentBlack
+            } else {
+                activeColorTable.color(index: transparentColorIndex)
+            }
 
         // Decode pixel data
         let pixelCount = imageDescriptor.size.width * imageDescriptor.size.height

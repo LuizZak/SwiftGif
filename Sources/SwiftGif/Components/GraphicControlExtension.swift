@@ -96,9 +96,19 @@ public struct GraphicControlExtension: Sendable {
     /// Extension.
     /// See http://www.w3.org/Graphics/GIF/spec-gif89a.txt section 23.
     public enum DisposalMethod: Int, Sendable {
+        /// No disposal specified. The decoder is not required to take any action.
         case notSpecified = 0
+
+        /// Do not dispose. The graphic is to be left in place.
         case doNotDispose = 1
+
+        /// Restore to background color. The area used by the graphic must be restored
+        /// to the background color.
         case restoreToBackgroundColor = 2
+
+        /// Restore to previous. The decoder is required to restore the area
+        /// overwritten by the graphic with what was there prior to rendering
+        /// the graphic.
         case restoreToPrevious = 3
     }
 }

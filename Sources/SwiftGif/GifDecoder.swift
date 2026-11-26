@@ -107,8 +107,6 @@ public final class GifDecoder {
     }
 
     func addFrame(inputStream: ByteReaderStream, lastGce: GraphicControlExtension?) throws {
-        let previousFrame: GifFrame? = frames.last
-
         // Setup frame delay
         if let lastGce {
             frameDelays.append(lastGce.delayTime)
@@ -119,7 +117,7 @@ public final class GifDecoder {
             logicalScreenDescriptor: lsd,
             globalColorTable: gct,
             graphicControlExtension: lastGce ?? .defaultGce,
-            previousFrame: previousFrame,
+            previousFrame: frames.last,
             previousFrameBut1: lastNoDisposalFrame,
             index: frames.count
         )

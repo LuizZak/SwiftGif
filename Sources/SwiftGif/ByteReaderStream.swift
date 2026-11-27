@@ -32,8 +32,8 @@ final class ByteReaderStream {
 
     func readShort() throws -> UInt16 {
         let low = try readByte()
-        let high = try readByte() << 8
-        return UInt16(high) | UInt16(low)
+        let high = try readByte()
+        return (UInt16(high) << 8) | UInt16(low)
     }
 
     func readData(length: Int) throws -> Data {

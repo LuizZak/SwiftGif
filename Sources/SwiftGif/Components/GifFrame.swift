@@ -54,11 +54,12 @@ public struct GifFrame: Sendable {
             activeColorTable = try ColorTable(inputStream: inputStream, numberOfColors: imageDescriptor.localColorTableSize)
             localColorTable = activeColorTable
         } else {
-            if let globalColorTable {
-                activeColorTable = globalColorTable
-            } else {
-                throw GifError.dataCorrupted("Found frame with no local color table in no global color table GIF file")
-            }
+            activeColorTable =
+                if let globalColorTable {
+                    globalColorTable
+                } else {
+                    throw GifError.dataCorrupted("Found frame with no local color table in no global color table GIF file")
+                }
         }
 
         let backgroundColor =

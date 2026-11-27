@@ -77,7 +77,7 @@ public struct GifFrame: Sendable {
 
         let tbid = try TableBasedImageData(inputStream: inputStream, pixelCount: pixelCount)
         if tbid.pixelIndices.isEmpty {
-            throw GifError.dataCorrupted("Found frame with no pixel data")
+            throw GifError.dataCorrupted("Found frame (index: \(index)) with no pixel data")
         }
 
         // Skip any remaining blocks up to the next block terminator (in case

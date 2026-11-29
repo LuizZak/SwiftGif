@@ -25,9 +25,9 @@ final class ByteReaderStream {
     }
 
     func readByte() throws -> UInt8 {
-        let data = self.data[index]
+        let byte = data[data.startIndex + index]
         try advance(by: 1)
-        return data
+        return byte
     }
 
     func readShort() throws -> UInt16 {
@@ -41,7 +41,7 @@ final class ByteReaderStream {
             return Data()
         }
 
-        let result = Data(data[index..<(index+length)])
+        let result = data[(data.startIndex + index)..<(data.startIndex + index + length)]
         try advance(by: length)
 
         return result
@@ -51,6 +51,16 @@ final class ByteReaderStream {
         let data = try readData(length: length)
 
         return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Records data, starting from the current stream index, up to the stream index
+    /// after the given block is executed.
+    func recordData(_ closure: (ByteReaderStream) throws -> ()) rethrows -> Data {
+        let start = index
+
+        try closure(self)
+
+        return data[(data.startIndex + start)..<(data.startIndex + index)]
     }
 
     func makeBacktracker() -> Backtracker {

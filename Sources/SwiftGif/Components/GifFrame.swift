@@ -32,6 +32,96 @@ public struct GifFrame: Sendable {
     public var graphicControlExtension: GraphicControlExtension
 
     init(
+        index: Int,
+        image: ImageData,
+        delay: Int,
+        expectsUserInput: Bool,
+        localColorTable: ColorTable? = nil,
+        imageDescriptor: ImageDescriptor,
+        backgroundColor: Color,
+        logicalScreenDescriptor: LogicalScreenDescriptor,
+        globalColorTable: ColorTable? = nil,
+        graphicControlExtension: GraphicControlExtension
+    ) {
+        self.index = index
+        self.image = image
+        self.delay = delay
+        self.expectsUserInput = expectsUserInput
+        self.localColorTable = localColorTable
+        self.imageDescriptor = imageDescriptor
+        self.backgroundColor = backgroundColor
+        self.logicalScreenDescriptor = logicalScreenDescriptor
+        self.globalColorTable = globalColorTable
+        self.graphicControlExtension = graphicControlExtension
+    }
+
+    init(
+        imageDescriptor: ImageDescriptor,
+        logicalScreenDescriptor: LogicalScreenDescriptor,
+        globalColorTable: ColorTable?,
+        localColorTable: ColorTable?,
+        tableBasedImageData: TableBasedImageData,
+        graphicControlExtension: GraphicControlExtension,
+        previousFrame: GifFrame?,
+        previousFrameBut1: GifFrame?,
+        index: Int
+    ) throws {
+        self.index = index
+        self.logicalScreenDescriptor = logicalScreenDescriptor
+        self.globalColorTable = globalColorTable
+        self.graphicControlExtension = graphicControlExtension
+        self.expectsUserInput = graphicControlExtension.expectsUserInput
+
+        var activeColorTable: ColorTable
+        if imageDescriptor.hasLocalColorTable, let localColorTable {
+            self.localColorTable = localColorTable
+            activeColorTable = localColorTable
+        } else {
+            activeColorTable =
+                if let globalColorTable {
+                    globalColorTable
+                } else {
+                    throw GifError.dataCorrupted("Found frame with no local color table in no global color table GIF file")
+                }
+        }
+
+        let transparentColorIndex = graphicControlExtension.transparentColorIndex
+        self.backgroundColor =
+            if logicalScreenDescriptor.backgroundColorIndex == transparentColorIndex || !activeColorTable.intColors.indices.contains(transparentColorIndex) {
+                Color.transparentBlack
+            } else {
+                activeColorTable.color(index: transparentColorIndex)
+            }
+
+        self.delay = graphicControlExtension.delayTime
+
+        // Decode pixel data
+        var baseImage = Self.getBaseImage(
+            previousFrame: previousFrame,
+            previousFrameBut1: previousFrameBut1,
+            lsd: logicalScreenDescriptor,
+            gce: graphicControlExtension,
+            act: activeColorTable
+        )
+
+        // MARK: - Decode image
+        Self.mergeImages(
+            imageData: &baseImage,
+            logicalScreenDescriptor: logicalScreenDescriptor,
+            globalColorTable: globalColorTable,
+            graphicControlExtension: graphicControlExtension,
+            previousFrame: previousFrame,
+            previousFrameBut1: previousFrameBut1,
+            imageDescriptor: imageDescriptor,
+            tbid: tableBasedImageData,
+            activeColorTable: activeColorTable
+        )
+
+        self.imageDescriptor = imageDescriptor
+        self.image = baseImage
+    }
+
+    init(
         inputStream: ByteReaderStream,
         logicalScreenDescriptor: LogicalScreenDescriptor,
         globalColorTable: ColorTable?,
@@ -97,7 +187,32 @@ public struct GifFrame: Sendable {
         )
 
         // MARK: - Decode image
+        Self.mergeImages(
+            imageData: &baseImage,
+            logicalScreenDescriptor: logicalScreenDescriptor,
+            globalColorTable: globalColorTable,
+            graphicControlExtension: graphicControlExtension,
+            previousFrame: previousFrame,
+            previousFrameBut1: previousFrameBut1,
+            imageDescriptor: imageDescriptor,
+            tbid: tbid,
+            activeColorTable: activeColorTable
+        )
 
+        self.image = baseImage
+    }
+
+    static func mergeImages(
+        imageData: inout ImageData,
+        logicalScreenDescriptor: LogicalScreenDescriptor,
+        globalColorTable: ColorTable?,
+        graphicControlExtension: GraphicControlExtension,
+        previousFrame: GifFrame?,
+        previousFrameBut1: GifFrame?,
+        imageDescriptor: ImageDescriptor,
+        tbid: TableBasedImageData,
+        activeColorTable: ColorTable
+    ) {
         var pass = 1
         var interlaceRowIncrement = 8
         var interlaceRowNumber = 0
@@ -116,64 +231,66 @@ public struct GifFrame: Sendable {
         let numColors = activeColorTable.tableSize
         let colors = activeColorTable.intColors
 
-        baseImage.withUnsafeMutableUInt32Buffer { imageBuffer in
-            for i in 0..<imageHeight {
-                var pixelRowNumber = i
+        imageData.withUnsafeMutableUInt32Buffer { imageBuffer in
+            pixelIndices.withUnsafeBytes { pixelIndices in
+                colors.withUnsafeBufferPointer { colors in
+                    for i in 0..<imageHeight {
+                        var pixelRowNumber = i
 
-                if isInterlaced {
-                    if interlaceRowNumber >= imageHeight {
-                        pass += 1
+                        if isInterlaced {
+                            if interlaceRowNumber >= imageHeight {
+                                pass += 1
 
-                        switch pass {
-                        case 2:
-                            interlaceRowNumber = 4
+                                switch pass {
+                                case 2:
+                                    interlaceRowNumber = 4
 
-                        case 3:
-                            interlaceRowNumber = 2
-                            interlaceRowIncrement = 4
+                                case 3:
+                                    interlaceRowNumber = 2
+                                    interlaceRowIncrement = 4
 
-                        case 4:
-                            interlaceRowNumber = 1
-                            interlaceRowIncrement = 2
+                                case 4:
+                                    interlaceRowNumber = 1
+                                    interlaceRowIncrement = 2
 
-                        default:
-                            break
+                                default:
+                                    break
+                                }
+                            }
+
+                            pixelRowNumber = interlaceRowIncrement
+                            interlaceRowNumber += interlaceRowIncrement
+                        }
+
+                        pixelRowNumber += imageY
+                        if pixelRowNumber >= logicalHeight {
+                            continue
+                        }
+
+                        let k = pixelRowNumber * logicalWidth
+                        var dx = k + imageX // Start of line in dest
+                        let dlim = min(k + logicalWidth, dx + imageWidth) // End of dest line
+
+                        var sx = i * imageWidth // Start of line in source
+
+                        while dx < dlim {
+                            let indexInColorTable = Int(pixelIndices[sx])
+                            sx += 1
+
+                            // Set this pixel's color if its index isn't the transparent color
+                            // index, or if this frame doesn't have a transparent color
+                            if !hasTransparent || indexInColorTable != transparentColor {
+                                if indexInColorTable < numColors {
+                                    imageBuffer[dx] = colors[indexInColorTable]
+                                }
+                            }
+
+                            dx += 1
                         }
                     }
-
-                    pixelRowNumber = interlaceRowIncrement
-                    interlaceRowNumber += interlaceRowIncrement
-                }
-
-                pixelRowNumber += imageY
-                if pixelRowNumber >= logicalHeight {
-                    continue
-                }
-
-                let k = pixelRowNumber * logicalWidth
-                var dx = k + imageX // Start of line in dest
-                let dlim = min(k + logicalWidth, dx + imageWidth) // End of dest line
-
-                var sx = i * imageWidth // Start of line in source
-
-                while dx < dlim {
-                    let indexInColorTable = Int(pixelIndices[sx])
-                    sx += 1
-
-                    // Set this pixel's color if its index isn't the transparent color
-                    // index, or if this frame doesn't have a transparent color
-                    if !hasTransparent || indexInColorTable != transparentColor {
-                        if indexInColorTable < numColors {
-                            imageBuffer[dx] = colors[indexInColorTable]
-                        }
-                    }
-
-                    dx += 1
                 }
             }
         }
-
-        self.image = baseImage
     }
 
     static func getBaseImage(
@@ -196,7 +313,6 @@ public struct GifFrame: Sendable {
             previousDisposalMethod = .notSpecified
         }
 
-        var baseImage: ImageData
         var backgroundColorIndex = lsd.backgroundColorIndex
         if let previousFrame {
             backgroundColorIndex = previousFrame.logicalScreenDescriptor.backgroundColorIndex
@@ -209,11 +325,7 @@ public struct GifFrame: Sendable {
 
         act = previousFrame?.localColorTable ?? previousFrame?.globalColorTable ?? act
 
-        if let previousFrame {
-            baseImage = previousFrame.image.copy()
-        } else {
-            baseImage = ImageData(size: lsd.screenSize)
-        }
+        var baseImage = previousFrame?.image ?? ImageData(size: lsd.screenSize)
 
         switch previousDisposalMethod {
         case .notSpecified, .doNotDispose:
@@ -256,9 +368,9 @@ public struct GifFrame: Sendable {
 
         case .restoreToPrevious:
             if let previousFrameBut1 {
-                baseImage = previousFrameBut1.image.copy()
+                baseImage = previousFrameBut1.image
             } else if let previousFrame {
-                baseImage = previousFrame.image.copy()
+                baseImage = previousFrame.image
             }
         }
 

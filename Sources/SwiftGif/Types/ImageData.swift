@@ -18,11 +18,6 @@ public struct ImageData: Sendable {
         self.data = data
     }
 
-    /// Makes a fresh copy of this image data, with independent pixel data information.
-    public func copy() -> ImageData {
-        ImageData(size: size, data: data)
-    }
-
     public mutating func withUnsafeMutableBytes(_ closure: (_ pointer: UnsafeMutableRawBufferPointer) -> Void) {
         data.withUnsafeMutableBytes { pointer in
             closure(pointer)

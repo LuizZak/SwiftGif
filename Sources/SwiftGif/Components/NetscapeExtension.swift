@@ -26,7 +26,7 @@ public class NetscapeExtension: ApplicationExtension {
             // be 1. Ignore if anything else.
             let reader = block.byteReaderStream()
             if try block.blockSize > 2 && reader.readByte() == 1 {
-                loopCount = Int.init(try reader.readShort())
+                loopCount = Int(try reader.readShort())
             }
         }
     }

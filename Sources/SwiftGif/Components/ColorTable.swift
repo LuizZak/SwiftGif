@@ -25,9 +25,9 @@ public struct ColorTable: Sendable {
 
         var j = 0
         for i in 0..<numberOfColors {
-            let r = buffer[j]
-            let g = buffer[j + 1]
-            let b = buffer[j + 2]
+            let r = buffer[buffer.startIndex + j]
+            let g = buffer[buffer.startIndex + j + 1]
+            let b = buffer[buffer.startIndex + j + 2]
 
             j += 3
 

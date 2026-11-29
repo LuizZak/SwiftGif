@@ -15,7 +15,7 @@ public class ApplicationExtension {
         if !inputStream.isEof {
             while !inputStream.isEof {
                 let block = try DataBlock(inputStream: inputStream)
-                applicationData.append(block)
+                applicationData.append(block.copy())
 
                 if block.blockSize == 0 {
                     break

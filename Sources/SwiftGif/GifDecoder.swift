@@ -1,4 +1,5 @@
 import Foundation
+import Dispatch
 
 /// A decoder for GIF files.
 public final class GifDecoder {
@@ -36,8 +37,10 @@ public final class GifDecoder {
     public var frames: [GifFrame] = []
     // Non-fatal errors raised during parsing.
     public var errors: [GifError] = []
+    var maxConcurrent: Int?
+    var pendingFrames: [DeferredFrameData] = []
 
-    public init(data: Data) throws {
+    public init(data: Data, maxConcurrent: Int? = nil) throws {
         let reader = ByteReaderStream(data: data)
 
         gifHeader = try GifHeader(inputStream: reader)
@@ -47,7 +50,11 @@ public final class GifDecoder {
             gct = try ColorTable(inputStream: reader, numberOfColors: lsd.globalColorTableSize)
         }
 
+        self.maxConcurrent = maxConcurrent
+
         try readContents(inputStream: reader)
+        let decoded = try decodeFrames()
+        try processFrames(decoded)
     }
 
     func readContents(inputStream: ByteReaderStream) throws {
@@ -64,7 +71,7 @@ public final class GifDecoder {
 
             switch code {
             case Self.code_image_separator:
-                try addFrame(inputStream: inputStream, lastGce: lastGce)
+                try queueFrame(inputStream: inputStream, lastGce: lastGce)
 
             case Self.code_extension_introducer:
                 switch try inputStream.readByte() {
@@ -106,30 +113,168 @@ public final class GifDecoder {
         }
     }
 
-    func addFrame(inputStream: ByteReaderStream, lastGce: GraphicControlExtension?) throws {
+    func decodeFrames() throws -> [DecodedDeferredFrameData] {
+        let queue = OperationQueue()
+
+        queue.qualityOfService = .background
+        queue.maxConcurrentOperationCount = maxConcurrent ?? queue.maxConcurrentOperationCount
+
+        var operations: [_DecodeOperation] = []
+
+        for (index, pendingFrame) in pendingFrames.enumerated() {
+            let op = _DecodeOperation(frameData: pendingFrame, index: index)
+            operations.append(op)
+            queue.addOperation(op)
+        }
+
+        queue.waitUntilAllOperationsAreFinished()
+
+        var result: [DecodedDeferredFrameData] = []
+
+        for op in operations {
+            switch op.result {
+            case .success(let decoded):
+                result.append(decoded)
+
+            case .failure(let error):
+                throw error
+            }
+        }
+
+        pendingFrames = []
+
+        return result
+    }
+
+    func decodeFramesSynchronously() throws -> [DecodedDeferredFrameData] {
+        var result: [DecodedDeferredFrameData] = []
+
+        for (i, pendingFrame) in pendingFrames.enumerated() {
+            let decoded = try Self.decodeDeferredFrameData(pendingFrame, index: i)
+            result.append(decoded)
+        }
+
+        return result
+    }
+
+    func processFrames(_ decodedFrames: [DecodedDeferredFrameData]) throws {
+        var lastNoDisposalFrame: GifFrame?
+        var lastGce: GraphicControlExtension?
+
+        let defaultGct = GraphicControlExtension.defaultGce
+
+        for (i, decodedFrame) in decodedFrames.enumerated() {
+            let frame = try GifFrame(
+                imageDescriptor: decodedFrame.imageDescriptor,
+                logicalScreenDescriptor: lsd,
+                globalColorTable: gct,
+                localColorTable: decodedFrame.localColorTable,
+                tableBasedImageData: decodedFrame.decodedData,
+                graphicControlExtension: decodedFrame.graphicControlExtension ?? defaultGct,
+                previousFrame: frames.last,
+                previousFrameBut1: lastNoDisposalFrame,
+                index: i
+            )
+
+            lastGce = decodedFrame.graphicControlExtension
+
+            if let lastGce {
+                if lastGce.disposalMethod == .doNotDispose || lastGce.disposalMethod == .notSpecified {
+                    lastNoDisposalFrame = frame
+                }
+            } else {
+                lastNoDisposalFrame = frame
+            }
+
+            frames.append(frame)
+        }
+    }
+
+    func queueFrame(inputStream: ByteReaderStream, lastGce: GraphicControlExtension?) throws {
+        let imageDescriptor = try ImageDescriptor(inputStream: inputStream)
+        var localColorTable: ColorTable?
+
+        if imageDescriptor.hasLocalColorTable {
+            localColorTable = try ColorTable(inputStream: inputStream, numberOfColors: imageDescriptor.localColorTableSize)
+        }
+
+        let frameData = try inputStream.recordData { inputStream in
+            try inputStream.advance(by: 1) // LZW minimum code size
+
+            DataBlock.skipBlocks(inputStream: inputStream)
+        }
+
+        let pendingFrame = DeferredFrameData(
+            graphicControlExtension: lastGce,
+            globalColorTable: gct,
+            localColorTable: localColorTable,
+            imageDescriptor: imageDescriptor,
+            data: frameData
+        )
+
         // Setup frame delay
         if let lastGce {
             frameDelays.append(lastGce.delayTime)
         }
 
-        let frame = try GifFrame(
-            inputStream: inputStream,
-            logicalScreenDescriptor: lsd,
-            globalColorTable: gct,
-            graphicControlExtension: lastGce ?? .defaultGce,
-            previousFrame: frames.last,
-            previousFrameBut1: lastNoDisposalFrame,
-            index: frames.count
-        )
+        pendingFrames.append(pendingFrame)
+    }
 
-        if let lastGce {
-            if lastGce.disposalMethod == .doNotDispose || lastGce.disposalMethod == .notSpecified {
-                lastNoDisposalFrame = frame
-            }
-        } else {
-            lastNoDisposalFrame = frame
+    static func decodeDeferredFrameData(_ frameData: DeferredFrameData, index: Int) throws -> DecodedDeferredFrameData {
+        let inputStream = ByteReaderStream(data: frameData.data)
+
+        let pixelCount = frameData.imageDescriptor.size.width * frameData.imageDescriptor.size.height
+        if pixelCount == 0 {
+            throw GifError.dataCorrupted("Found frame with no pixel data")
         }
 
-        frames.append(frame)
+        let tbid = try TableBasedImageData(inputStream: inputStream, pixelCount: pixelCount)
+        if tbid.pixelIndices.isEmpty {
+            throw GifError.dataCorrupted("Found frame (index: \(index)) with no pixel data")
+        }
+
+        return DecodedDeferredFrameData(
+            graphicControlExtension: frameData.graphicControlExtension,
+            globalColorTable: frameData.globalColorTable,
+            localColorTable: frameData.localColorTable,
+            imageDescriptor: frameData.imageDescriptor,
+            decodedData: tbid
+        )
+    }
+
+    struct DeferredFrameData: Sendable {
+        var graphicControlExtension: GraphicControlExtension?
+        var globalColorTable: ColorTable?
+        var localColorTable: ColorTable?
+        var imageDescriptor: ImageDescriptor
+        var data: Data
+    }
+
+    struct DecodedDeferredFrameData: Sendable {
+        var graphicControlExtension: GraphicControlExtension?
+        var globalColorTable: ColorTable?
+        var localColorTable: ColorTable?
+        var imageDescriptor: ImageDescriptor
+        var decodedData: TableBasedImageData
+    }
+
+    final class _DecodeOperation: Operation, @unchecked Sendable {
+        let frameData: DeferredFrameData
+        let index: Int
+        var result: Result<DecodedDeferredFrameData, any Error> = .failure(GifError.unexpectedEnfOfFile)
+
+        init(frameData: DeferredFrameData, index: Int) {
+            self.frameData = frameData
+            self.index = index
+        }
+
+        override func main() {
+            do {
+                let decoded = try GifDecoder.decodeDeferredFrameData(frameData, index: index)
+                result = .success(decoded)
+            } catch {
+                result = .failure(error)
+            }
+        }
     }
 }

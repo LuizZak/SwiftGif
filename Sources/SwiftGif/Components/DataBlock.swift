@@ -22,7 +22,12 @@ public struct DataBlock: Sendable {
         data.count
     }
     public subscript(index: Int) -> UInt8 {
-        data[index]
+        data[data.startIndex + index]
+    }
+
+    init(blockSize: Int, data: Data) {
+        self.blockSize = blockSize
+        self.data = data
     }
 
     init(inputStream: ByteReaderStream) throws {
@@ -34,6 +39,12 @@ public struct DataBlock: Sendable {
     init() {
         blockSize = 0
         data = Data()
+    }
+
+    /// Returns a fresh copy of this DataBlock's memory contents to a separate
+    /// memory location.
+    func copy() -> Self {
+        DataBlock(blockSize: blockSize, data: Data(data))
     }
 
     /// Returns a `ByteReaderStream` for the underlying data contained within this
@@ -58,7 +69,6 @@ public struct DataBlock: Sendable {
 
     static func skipBlocks(inputStream: ByteReaderStream) {
         while skipStream(inputStream: inputStream) > 0 {
-
         }
     }
 }

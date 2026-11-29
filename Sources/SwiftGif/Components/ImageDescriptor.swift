@@ -56,6 +56,8 @@ public struct ImageDescriptor: Sendable {
     public var localColorTableSizeBits: Int
 
     /// Gets the actual size of the local colour table.
+    ///
+    /// Only valid if `hasLocalColorTable` is `true`.
     public var localColorTableSize: Int {
         2 << localColorTableSizeBits
     }

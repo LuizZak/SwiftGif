@@ -13,12 +13,12 @@ class GifDecoderTests: XCTestCase {
             let data = try Data(contentsOf: URL(fileURLWithPath: (folder as NSString).appendingPathComponent(entry)))
 
             do {
-                _ = try GifDecoder(data: data)
+                let decoder = try GifDecoder(data: data)
+
+                print("Successfully decoded \(entry) (with \(decoder.frames.count) frames)!")
             } catch {
                 XCTFail("Error decoding file \(entry): \(error)")
             }
-
-            print("Successfully decoded \(entry)!")
         }
     }
 }

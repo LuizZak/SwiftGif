@@ -40,6 +40,10 @@ public final class GifDecoder {
     var maxConcurrent: Int?
     var pendingFrames: [DeferredFrameData] = []
 
+    /// Initializes this GifDecoder's data based on the data in the given stream.
+    /// `data` is expected to be a GIF file (87a or 89a) file format. Optionally,
+    /// a max concurrent operation number can be passed to configure maximum
+    /// number of threads enabled when decoding, or `1` to disable multithreading.
     public init(data: Data, maxConcurrent: Int? = nil) throws {
         let reader = ByteReaderStream(data: data)
 
@@ -53,7 +57,12 @@ public final class GifDecoder {
         self.maxConcurrent = maxConcurrent
 
         try readContents(inputStream: reader)
-        let decoded = try decodeFrames()
+        let decoded =
+            if maxConcurrent == 1 {
+                try decodeFramesSynchronously()
+            } else {
+                try decodeFrames()
+            }
         try processFrames(decoded)
     }
 

@@ -37,7 +37,6 @@ public final class GifDecoder {
     public var frames: [GifFrame] = []
     // Non-fatal errors raised during parsing.
     public var errors: [GifError] = []
-    var maxConcurrent: Int?
     var pendingFrames: [DeferredFrameData] = []
 
     /// Initializes this GifDecoder's data based on the data in the given stream.
@@ -54,14 +53,12 @@ public final class GifDecoder {
             gct = try ColorTable(inputStream: reader, numberOfColors: lsd.globalColorTableSize)
         }
 
-        self.maxConcurrent = maxConcurrent
-
         try readContents(inputStream: reader)
         let decoded =
             if maxConcurrent == 1 {
                 try decodeFramesSynchronously()
             } else {
-                try decodeFrames()
+                try decodeFrames(maxConcurrent: maxConcurrent)
             }
         try processFrames(decoded)
 
@@ -124,7 +121,7 @@ public final class GifDecoder {
         }
     }
 
-    func decodeFrames() throws -> [DecodedDeferredFrameData] {
+    func decodeFrames(maxConcurrent: Int?) throws -> [DecodedDeferredFrameData] {
         let queue = OperationQueue()
 
         queue.qualityOfService = .background

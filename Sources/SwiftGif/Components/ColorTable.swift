@@ -4,6 +4,7 @@ public struct ColorTable: Sendable {
     public var intColors: [UInt32]
 
     /// Gets the length of this color table.
+    @inlinable
     public var tableSize: Int {
         intColors.count
     }

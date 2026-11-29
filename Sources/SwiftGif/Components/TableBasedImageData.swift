@@ -134,7 +134,7 @@ struct TableBasedImageData: Sendable {
                         // data or the most recent clear code.
                         // There's no previously read code in memory yet, so get pixel
                         // index for the current code and add it to the stack.
-                        pixelStack[unchecked: pixelStackIndex] = suffix[code]
+                        pixelStack[unchecked: pixelStackIndex] = suffix[unchecked: code]
                         pixelStackIndex += 1
                         previousCode = code
                         firstCode = code
@@ -151,12 +151,12 @@ struct TableBasedImageData: Sendable {
                     }
 
                     while code > clearCode {
-                        pixelStack[unchecked: pixelStackIndex] = suffix[code]
+                        pixelStack[unchecked: pixelStackIndex] = suffix[unchecked: code]
                         pixelStackIndex += 1
-                        code = prefix[code]
+                        code = prefix[unchecked: code]
                     }
 
-                    firstCode = Int(suffix[code] & 0xFF)
+                    firstCode = Int(suffix[unchecked: code] & 0xFF)
                     pixelStack[unchecked: pixelStackIndex] = UInt8(truncatingIfNeeded: firstCode)
                     pixelStackIndex += 1
 

@@ -18,6 +18,12 @@ public struct ImageData: Sendable {
         self.data = data
     }
 
+    func copy() -> ImageData {
+        data.withUnsafeBytes { bytes in
+            ImageData(size: size, data: Data(bytes))
+        }
+    }
+
     public mutating func withUnsafeMutableBytes(_ closure: (_ pointer: UnsafeMutableRawBufferPointer) -> Void) {
         data.withUnsafeMutableBytes { pointer in
             closure(pointer)

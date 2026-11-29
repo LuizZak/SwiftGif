@@ -129,21 +129,15 @@ public final class GifDecoder {
 
         queue.waitUntilAllOperationsAreFinished()
 
-        var result: [DecodedDeferredFrameData] = []
-
-        for op in operations {
+        return try operations.map { op in
             switch op.result {
             case .success(let decoded):
-                result.append(decoded)
+                return decoded
 
             case .failure(let error):
                 throw error
             }
         }
-
-        pendingFrames = []
-
-        return result
     }
 
     func decodeFramesSynchronously() throws -> [DecodedDeferredFrameData] {

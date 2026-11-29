@@ -121,87 +121,6 @@ public struct GifFrame: Sendable {
         self.image = baseImage
     }
 
-    init(
-        inputStream: ByteReaderStream,
-        logicalScreenDescriptor: LogicalScreenDescriptor,
-        globalColorTable: ColorTable?,
-        graphicControlExtension: GraphicControlExtension,
-        previousFrame: GifFrame?,
-        previousFrameBut1: GifFrame?,
-        index: Int
-    ) throws {
-        self.index = index
-        self.logicalScreenDescriptor = logicalScreenDescriptor
-        self.globalColorTable = globalColorTable
-        self.graphicControlExtension = graphicControlExtension
-        self.expectsUserInput = graphicControlExtension.expectsUserInput
-
-        let transparentColorIndex = graphicControlExtension.transparentColorIndex
-        let imageDescriptor = try ImageDescriptor(inputStream: inputStream)
-
-        var activeColorTable: ColorTable
-        if imageDescriptor.hasLocalColorTable {
-            activeColorTable = try ColorTable(inputStream: inputStream, numberOfColors: imageDescriptor.localColorTableSize)
-            localColorTable = activeColorTable
-        } else {
-            activeColorTable =
-                if let globalColorTable {
-                    globalColorTable
-                } else {
-                    throw GifError.dataCorrupted("Found frame with no local color table in no global color table GIF file")
-                }
-        }
-
-        let backgroundColor =
-            if logicalScreenDescriptor.backgroundColorIndex == transparentColorIndex || !activeColorTable.intColors.indices.contains(transparentColorIndex) {
-                Color.transparentBlack
-            } else {
-                activeColorTable.color(index: transparentColorIndex)
-            }
-
-        // Decode pixel data
-        let pixelCount = imageDescriptor.size.width * imageDescriptor.size.height
-        if pixelCount == 0 {
-            throw GifError.dataCorrupted("Found frame with no pixel data")
-        }
-
-        let tbid = try TableBasedImageData(inputStream: inputStream, pixelCount: pixelCount)
-        if tbid.pixelIndices.isEmpty {
-            throw GifError.dataCorrupted("Found frame (index: \(index)) with no pixel data")
-        }
-
-        // Skip any remaining blocks up to the next block terminator (in case
-        // there is any surplus data before the next frame)
-        DataBlock.skipBlocks(inputStream: inputStream)
-
-        delay = graphicControlExtension.delayTime
-        self.imageDescriptor = imageDescriptor
-        self.backgroundColor = backgroundColor
-
-        var baseImage = Self.getBaseImage(
-            previousFrame: previousFrame,
-            previousFrameBut1: previousFrameBut1,
-            lsd: logicalScreenDescriptor,
-            gce: graphicControlExtension,
-            act: activeColorTable
-        )
-
-        // MARK: - Decode image
-        Self.mergeImages(
-            imageData: &baseImage,
-            logicalScreenDescriptor: logicalScreenDescriptor,
-            globalColorTable: globalColorTable,
-            graphicControlExtension: graphicControlExtension,
-            previousFrame: previousFrame,
-            previousFrameBut1: previousFrameBut1,
-            imageDescriptor: imageDescriptor,
-            tbid: tbid,
-            activeColorTable: activeColorTable
-        )
-
-        self.image = baseImage
-    }
-
     static func mergeImages(
         imageData: inout ImageData,
         logicalScreenDescriptor: LogicalScreenDescriptor,
@@ -301,7 +220,6 @@ public struct GifFrame: Sendable {
         gce: GraphicControlExtension,
         act: ColorTable
     ) -> ImageData {
-        var act = act
         var previousDisposalMethod: GraphicControlExtension.DisposalMethod
 
         if let previousFrame {
@@ -314,28 +232,18 @@ public struct GifFrame: Sendable {
             previousDisposalMethod = .notSpecified
         }
 
-        var backgroundColorIndex = lsd.backgroundColorIndex
-        if let previousFrame {
-            backgroundColorIndex = previousFrame.logicalScreenDescriptor.backgroundColorIndex
-        }
-
-        var transparentColorIndex = gce.transparentColorIndex
-        if let previousFrame {
-            transparentColorIndex = previousFrame.graphicControlExtension.transparentColorIndex
-        }
-
-        act = previousFrame?.localColorTable ?? previousFrame?.globalColorTable ?? act
-
-        var baseImage = previousFrame?.image ?? ImageData(size: lsd.screenSize)
-
         switch previousDisposalMethod {
         case .notSpecified, .doNotDispose:
-            break
+            return previousFrame?.image.copy() ?? ImageData(size: lsd.screenSize)
 
         case .restoreToBackgroundColor:
             guard let previousFrame else {
-                break
+                return ImageData(size: lsd.screenSize)
             }
+
+            let act = previousFrame.localColorTable ?? previousFrame.globalColorTable ?? act
+            let backgroundColorIndex = previousFrame.logicalScreenDescriptor.backgroundColorIndex
+            let transparentColorIndex = previousFrame.graphicControlExtension.transparentColorIndex
 
             var backgroundColor: Color
             if backgroundColorIndex == transparentColorIndex {
@@ -350,6 +258,8 @@ public struct GifFrame: Sendable {
                 // Adjust transparency
                 backgroundColor.alpha = 0
             }
+
+            var baseImage = previousFrame.image.copy()
 
             if previousFrame.imageDescriptor.position == Point.zero && previousFrame.imageDescriptor.size == lsd.screenSize {
                 baseImage.fill(color: backgroundColor)
@@ -367,14 +277,12 @@ public struct GifFrame: Sendable {
                 }
             }
 
-        case .restoreToPrevious:
-            if let previousFrameBut1 {
-                baseImage = previousFrameBut1.image
-            } else if let previousFrame {
-                baseImage = previousFrame.image
-            }
-        }
+            return baseImage
 
-        return baseImage
+        case .restoreToPrevious:
+            return previousFrameBut1?.image.copy()
+                ?? previousFrame?.image.copy()
+                ?? ImageData(size: lsd.screenSize)
+        }
     }
 }

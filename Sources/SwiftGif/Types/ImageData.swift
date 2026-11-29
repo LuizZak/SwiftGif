@@ -39,16 +39,6 @@ public struct ImageData: Sendable {
         }
     }
 
-    /// Fills a given row of pixel data with a given color.
-    mutating func fillRow(x: Int, y: Int, width: Int, argb: UInt32) {
-        let width = min(width, self.size.width - x)
-        let offset = x + y * size.width
-
-        withUnsafeMutableUInt32Buffer { buffer in
-            buffer[offset..<(offset + width)].update(repeating: argb)
-        }
-    }
-
     /// Fills the entire data buffer with a given ARGB color value.
     mutating func fill(argb: UInt32) {
         withUnsafeMutableUInt32Buffer { buffer in

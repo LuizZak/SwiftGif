@@ -135,8 +135,6 @@ public struct GifFrame: Sendable {
         imageData.withUnsafeMutableUInt32Buffer { imageBuffer in
             tbid.pixelIndices.withUnsafeBytes { pixelIndices in
                 activeColorTable.intColors.withUnsafeBufferPointer { colors in
-                    var pass = 1
-
                     let hasTransparent = graphicControlExtension.hasTransparentColor
                     let transparentColor = graphicControlExtension.transparentColorIndex
 
@@ -151,6 +149,7 @@ public struct GifFrame: Sendable {
                     let numColors = activeColorTable.tableSize
 
                     if imageDescriptor.isInterlaced {
+                        var pass = 1
                         var interlaceRowIncrement = 8
                         var interlaceRowNumber = 0
 
@@ -283,21 +282,26 @@ public struct GifFrame: Sendable {
                 backgroundColor.alpha = 0
             }
 
+            let colorArgb = backgroundColor.asARGB
             var baseImage = previousFrame.image.copy()
 
             if previousFrame.imageDescriptor.position == Point.zero && previousFrame.imageDescriptor.size == lsd.screenSize {
-                baseImage.fill(color: backgroundColor)
+                baseImage.fill(argb: colorArgb)
             } else {
+                let startX = previousFrame.imageDescriptor.position.x
+
                 let minY = previousFrame.imageDescriptor.position.y
                 let maxY = previousFrame.imageDescriptor.position.y + previousFrame.imageDescriptor.size.height
 
-                for y in minY..<maxY {
-                    baseImage.fillRow(
-                        x: previousFrame.imageDescriptor.position.x,
-                        y: y,
-                        width: previousFrame.imageDescriptor.position.x + previousFrame.imageDescriptor.size.width,
-                        argb: backgroundColor.asARGB
-                    )
+                let imageWidth = baseImage.size.width
+                let width = min(previousFrame.imageDescriptor.size.width, imageWidth - startX)
+
+                baseImage.withUnsafeMutableUInt32Buffer { pointer in
+                    for y in minY..<maxY {
+                        let offset = startX + y * imageWidth
+
+                        pointer[offset..<(offset + width)].update(repeating: colorArgb)
+                    }
                 }
             }
 

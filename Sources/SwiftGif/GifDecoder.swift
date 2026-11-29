@@ -28,16 +28,15 @@ public final class GifDecoder {
     static let code_application_extension_label: UInt8 = 0xFF
 
     public var gifHeader: GifHeader
-    public var lsd: LogicalScreenDescriptor
-    var lastNoDisposalFrame: GifFrame?
+    public var logicalScreenDescriptor: LogicalScreenDescriptor
     public var frameDelays: [Int] = []
-    public var gct: ColorTable?
+    public var globalColorTable: ColorTable?
     public var netscapeExtension: NetscapeExtension?
     public var applicationExtensions: [ApplicationExtension] = []
     public var frames: [GifFrame] = []
+
     // Non-fatal errors raised during parsing.
     public var errors: [GifError] = []
-    var pendingFrames: [DeferredFrameData] = []
 
     /// Initializes this GifDecoder's data based on the data in the given stream.
     /// `data` is expected to be a GIF file (87a or 89a) file format. Optionally,
@@ -47,27 +46,28 @@ public final class GifDecoder {
         let reader = ByteReaderStream(data: data)
 
         gifHeader = try GifHeader(inputStream: reader)
-        lsd = try LogicalScreenDescriptor(inputStream: reader)
+        logicalScreenDescriptor = try LogicalScreenDescriptor(inputStream: reader)
 
-        if lsd.hasGlobalColorTable {
-            gct = try ColorTable(inputStream: reader, numberOfColors: lsd.globalColorTableSize)
+        if logicalScreenDescriptor.hasGlobalColorTable {
+            globalColorTable = try ColorTable(inputStream: reader, numberOfColors: logicalScreenDescriptor.globalColorTableSize)
         }
 
-        try readContents(inputStream: reader)
+        let pendingFrames = try readContents(inputStream: reader)
         let decoded =
             if maxConcurrent == 1 {
-                try decodeFramesSynchronously()
+                try decodeFramesSynchronously(pendingFrames)
             } else {
-                try decodeFrames(maxConcurrent: maxConcurrent)
+                try decodeFrames(pendingFrames, maxConcurrent: maxConcurrent)
             }
-        try processFrames(decoded)
 
-        pendingFrames = []
+        try processFrames(decoded)
     }
 
-    func readContents(inputStream: ByteReaderStream) throws {
+    func readContents(inputStream: ByteReaderStream) throws -> [DeferredFrameData] {
         var done = false
         var lastGce: GraphicControlExtension?
+
+        var pendingFrames: [DeferredFrameData] = []
 
         while !done {
             if inputStream.isEof {
@@ -79,7 +79,9 @@ public final class GifDecoder {
 
             switch code {
             case Self.code_image_separator:
-                try queueFrame(inputStream: inputStream, lastGce: lastGce)
+                let pendingFrame = try readPendingFrame(inputStream: inputStream, lastGce: lastGce)
+
+                pendingFrames.append(pendingFrame)
 
             case Self.code_extension_introducer:
                 switch try inputStream.readByte() {
@@ -119,9 +121,11 @@ public final class GifDecoder {
                 errors.append(GifError.unknownBlockIdentifier(Int(code)))
             }
         }
+
+        return pendingFrames
     }
 
-    func decodeFrames(maxConcurrent: Int?) throws -> [DecodedDeferredFrameData] {
+    func decodeFrames(_ pendingFrames: [DeferredFrameData], maxConcurrent: Int?) throws -> [DecodedDeferredFrameData] {
         let queue = OperationQueue()
 
         queue.qualityOfService = .background
@@ -148,7 +152,7 @@ public final class GifDecoder {
         }
     }
 
-    func decodeFramesSynchronously() throws -> [DecodedDeferredFrameData] {
+    func decodeFramesSynchronously(_ pendingFrames: [DeferredFrameData]) throws -> [DecodedDeferredFrameData] {
         var result: [DecodedDeferredFrameData] = []
         result.reserveCapacity(pendingFrames.count)
 
@@ -169,8 +173,8 @@ public final class GifDecoder {
         for (i, decodedFrame) in decodedFrames.enumerated() {
             let frame = try GifFrame(
                 imageDescriptor: decodedFrame.imageDescriptor,
-                logicalScreenDescriptor: lsd,
-                globalColorTable: gct,
+                logicalScreenDescriptor: logicalScreenDescriptor,
+                globalColorTable: globalColorTable,
                 localColorTable: decodedFrame.localColorTable,
                 tableBasedImageData: decodedFrame.decodedData,
                 graphicControlExtension: decodedFrame.graphicControlExtension ?? defaultGct,
@@ -193,7 +197,7 @@ public final class GifDecoder {
         }
     }
 
-    func queueFrame(inputStream: ByteReaderStream, lastGce: GraphicControlExtension?) throws {
+    func readPendingFrame(inputStream: ByteReaderStream, lastGce: GraphicControlExtension?) throws -> DeferredFrameData {
         let imageDescriptor = try ImageDescriptor(inputStream: inputStream)
         var localColorTable: ColorTable?
 
@@ -209,7 +213,6 @@ public final class GifDecoder {
 
         let pendingFrame = DeferredFrameData(
             graphicControlExtension: lastGce,
-            globalColorTable: gct,
             localColorTable: localColorTable,
             imageDescriptor: imageDescriptor,
             data: frameData
@@ -220,7 +223,7 @@ public final class GifDecoder {
             frameDelays.append(lastGce.delayTime)
         }
 
-        pendingFrames.append(pendingFrame)
+        return pendingFrame
     }
 
     static func decodeDeferredFrameData(_ frameData: DeferredFrameData, index: Int) throws -> DecodedDeferredFrameData {
@@ -238,7 +241,6 @@ public final class GifDecoder {
 
         return DecodedDeferredFrameData(
             graphicControlExtension: frameData.graphicControlExtension,
-            globalColorTable: frameData.globalColorTable,
             localColorTable: frameData.localColorTable,
             imageDescriptor: frameData.imageDescriptor,
             decodedData: tbid
@@ -247,7 +249,6 @@ public final class GifDecoder {
 
     struct DeferredFrameData: Sendable {
         var graphicControlExtension: GraphicControlExtension?
-        var globalColorTable: ColorTable?
         var localColorTable: ColorTable?
         var imageDescriptor: ImageDescriptor
         var data: Data
@@ -255,7 +256,6 @@ public final class GifDecoder {
 
     struct DecodedDeferredFrameData: Sendable {
         var graphicControlExtension: GraphicControlExtension?
-        var globalColorTable: ColorTable?
         var localColorTable: ColorTable?
         var imageDescriptor: ImageDescriptor
         var decodedData: TableBasedImageData
@@ -264,6 +264,7 @@ public final class GifDecoder {
     final class _DecodeOperation: Operation, @unchecked Sendable {
         let frameData: DeferredFrameData
         let index: Int
+
         var result: Result<DecodedDeferredFrameData, any Error> = .failure(GifError.unexpectedEnfOfFile)
 
         init(frameData: DeferredFrameData, index: Int) {

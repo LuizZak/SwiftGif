@@ -333,6 +333,10 @@ public struct GifFrame: Sendable {
             break
 
         case .restoreToBackgroundColor:
+            guard let previousFrame else {
+                break
+            }
+
             var backgroundColor: Color
             if backgroundColorIndex == transparentColorIndex {
                 backgroundColor = .transparentBlack
@@ -345,10 +349,6 @@ public struct GifFrame: Sendable {
 
                 // Adjust transparency
                 backgroundColor.alpha = 0
-            }
-
-            guard let previousFrame else {
-                break
             }
 
             if previousFrame.imageDescriptor.position == Point.zero && previousFrame.imageDescriptor.size == lsd.screenSize {

@@ -268,15 +268,9 @@ public struct GifFrame: Sendable {
             let backgroundColorIndex = previousFrame.logicalScreenDescriptor.backgroundColorIndex
             let transparentColorIndex = previousFrame.graphicControlExtension.transparentColorIndex
 
-            var backgroundColor: Color
-            if backgroundColorIndex == transparentColorIndex {
-                backgroundColor = .transparentBlack
-            } else {
-                if backgroundColorIndex < act.tableSize {
-                    backgroundColor = act.color(index: backgroundColorIndex)
-                } else {
-                    backgroundColor = .black
-                }
+            var backgroundColor: Color = .transparentBlack
+            if backgroundColorIndex != transparentColorIndex && backgroundColorIndex < act.tableSize {
+                backgroundColor = act.color(index: backgroundColorIndex)
 
                 // Adjust transparency
                 backgroundColor.alpha = 0

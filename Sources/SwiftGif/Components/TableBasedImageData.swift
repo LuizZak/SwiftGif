@@ -32,7 +32,7 @@ struct TableBasedImageData: Sendable {
 
         var code = 0
         while code < clearCode {
-            suffix[code] = UInt8(code)
+            suffix[unchecked: code] = UInt8(code)
             code += 1
         }
 

@@ -47,147 +47,147 @@ struct TableBasedImageData: Sendable {
         try pixelIndices.withUnsafeMutableBytes { (pixelIndicesPointer: UnsafeMutableRawBufferPointer) in
             var block = DataBlock()
 
-            while pixelIndex < pixelCount {
-                if pixelStackIndex == 0 {
-                    // There are no pixels in the stack at the moment so...
-                    if meaningfulBitsInDatum < currentCodeSize {
-                        // Then we don't have enough bits in the datum to make a code;
-                        // we need to get some more from the current data block, or
-                        // we may need to read another data block from the stream
-                        if bytesToExtract == 0 {
-                            // Then we've extracted all the bytes from the current
-                            // data block, so...
+            repeat {
+                // There are no pixels in the stack at the moment so...
+                if meaningfulBitsInDatum < currentCodeSize {
+                    // Then we don't have enough bits in the datum to make a code;
+                    // we need to get some more from the current data block, or
+                    // we may need to read another data block from the stream
+                    if bytesToExtract == 0 {
+                        // Then we've extracted all the bytes from the current
+                        // data block, so...
 
-                            block = try DataBlock(inputStream: inputStream)
-                            bytesToExtract = block.actualBlockSize
+                        block = try DataBlock(inputStream: inputStream)
+                        bytesToExtract = block.actualBlockSize
 
-                            // Point to the first byte in the new data block
-                            indexInDataBlock = 0
+                        // Point to the first byte in the new data block
+                        indexInDataBlock = 0
 
-                            if block.isTooShort {
-                                // Then we've reached the end of the stream prematurely
-                                break
-                            }
-
-                            if bytesToExtract == 0 {
-                                // Then it's a block terminator, end of image data
-                                // (this is a data block other than the first one)
-                                break
-                            }
+                        if block.isTooShort {
+                            // Then we've reached the end of the stream prematurely
+                            break
                         }
 
-                        // Append the contents of the current byte in the data block
-                        // to the beginning of the datum
-                        datum += Int(block[indexInDataBlock]) << meaningfulBitsInDatum
-
-                        // So we've now got 8 more bits of information in the datum.
-                        meaningfulBitsInDatum += 8
-
-                        // Point to the next byte in the data block
-                        indexInDataBlock += 1
-
-                        // We've got one less byte still to read from the data block
-                        // now.
-                        bytesToExtract -= 1
-
-                        // And carry on reading through the data block
-                        continue
+                        if bytesToExtract == 0 {
+                            // Then it's a block terminator, end of image data
+                            // (this is a data block other than the first one)
+                            break
+                        }
                     }
 
-                    // Get the least significant bits from the read datum, up to the
-                    // maximum allowed by the current code size.
-                    code = datum & Self.getMaximumPossibleCode(currentCodeSize: currentCodeSize)
+                    // Append the contents of the current byte in the data block
+                    // to the beginning of the datum
+                    datum += Int(block[indexInDataBlock]) << meaningfulBitsInDatum
 
-                    // Drop the bits we've just extracted from the datum
-                    datum >>= currentCodeSize
+                    // So we've now got 8 more bits of information in the datum.
+                    meaningfulBitsInDatum += 8
 
-                    // Reduce the count of meaningful bits held in the datum
-                    meaningfulBitsInDatum -= currentCodeSize
+                    // Point to the next byte in the data block
+                    indexInDataBlock += 1
 
-                    if code == endOfInformation {
-                        // We've reached an explicit marker for the end of the image
-                        // data
-                        break
-                    }
+                    // We've got one less byte still to read from the data block
+                    // now.
+                    bytesToExtract -= 1
 
-                    if code > nextAvailableCode {
-                        // We expect the code to be either one which is already in
-                        // the dictionary, or the next available one to be added. If
-                        // it's neither of these then abandon processing of the image.
-                        throw GifError.dataCorrupted()
-                    }
+                    // And carry on reading through the data block
+                    continue
+                }
 
-                    if code == clearCode {
-                        // We can get a clear code at any point in the image data,
-                        // this is an instruction to reset the decoder and empty the
-                        // dictionary of codes.
-                        currentCodeSize = Self.getInitialCodeSize(lzwMinimumCodeSize)
-                        nextAvailableCode = Self.getClearCode(lzwMinimumCodeSize) + 2
-                        previousCode = Self.nullCode
+                // Get the least significant bits from the read datum, up to the
+                // maximum allowed by the current code size.
+                code = datum & Self.getMaximumPossibleCode(currentCodeSize: currentCodeSize)
 
-                        // Carry on reading from the input stream
-                        continue
-                    }
+                // Drop the bits we've just extracted from the datum
+                datum >>= currentCodeSize
 
-                    if previousCode == Self.nullCode {
-                        // This is the first code read since the start of the image
-                        // data or the most recent clear code.
-                        // There's no previously read code in memory yet, so get pixel
-                        // index for the current code and add it to the stack.
-                        pixelStack[unchecked: pixelStackIndex] = suffix[unchecked: code]
-                        pixelStackIndex += 1
-                        previousCode = code
-                        firstCode = code
+                // Reduce the count of meaningful bits held in the datum
+                meaningfulBitsInDatum -= currentCodeSize
 
-                        // And carry on to the next pixel
-                        continue
-                    }
+                if code == endOfInformation {
+                    // We've reached an explicit marker for the end of the image
+                    // data
+                    break
+                }
 
-                    inCode = code
-                    if code == nextAvailableCode {
-                        pixelStack[unchecked: pixelStackIndex] = UInt8(truncatingIfNeeded: firstCode)
-                        pixelStackIndex += 1
-                        code = previousCode
-                    }
+                if code > nextAvailableCode {
+                    // We expect the code to be either one which is already in
+                    // the dictionary, or the next available one to be added. If
+                    // it's neither of these then abandon processing of the image.
+                    throw GifError.dataCorrupted()
+                }
 
-                    while code > clearCode {
-                        pixelStack[unchecked: pixelStackIndex] = suffix[unchecked: code]
-                        pixelStackIndex += 1
-                        code = prefix[unchecked: code]
-                    }
+                if code == clearCode {
+                    // We can get a clear code at any point in the image data,
+                    // this is an instruction to reset the decoder and empty the
+                    // dictionary of codes.
+                    currentCodeSize = Self.getInitialCodeSize(lzwMinimumCodeSize)
+                    nextAvailableCode = Self.getClearCode(lzwMinimumCodeSize) + 2
+                    previousCode = Self.nullCode
 
-                    firstCode = Int(suffix[unchecked: code] & 0xFF)
+                    // Carry on reading from the input stream
+                    continue
+                }
+
+                if previousCode == Self.nullCode {
+                    // This is the first code read since the start of the image
+                    // data or the most recent clear code.
+                    // There's no previously read code in memory yet, so get pixel
+                    // index for the current code and add it to the stack.
+                    pixelStack[unchecked: pixelStackIndex] = suffix[unchecked: code]
+                    pixelStackIndex += 1
+                    previousCode = code
+                    firstCode = code
+
+                    // And carry on to the next pixel
+                    continue
+                }
+
+                inCode = code
+                if code == nextAvailableCode {
                     pixelStack[unchecked: pixelStackIndex] = UInt8(truncatingIfNeeded: firstCode)
                     pixelStackIndex += 1
+                    code = previousCode
+                }
 
-                    // This fix is based off of ImageSharp's LzwDecoder.cs:
-                    // https://github.com/SixLabors/ImageSharp/blob/8899f23c1ddf8044d4dea7d5055386f684120761/src/ImageSharp/Formats/Gif/LzwDecoder.cs
+                while code > clearCode {
+                    pixelStack[unchecked: pixelStackIndex] = suffix[unchecked: code]
+                    pixelStackIndex += 1
+                    code = prefix[unchecked: code]
+                }
 
-                    // Fix for Gifs that have 'deferred clear code' as per here:
-                    // https://bugzilla.mozilla.org/show_bug.cgi?id=55918
-                    if nextAvailableCode < Self.maxStackSize {
-                        prefix[unchecked: nextAvailableCode] = previousCode & 0xFFFF
-                        suffix[unchecked: nextAvailableCode] = UInt8(firstCode & 0xFF)
-                        nextAvailableCode += 1
+                firstCode = Int(suffix[unchecked: code] & 0xFF)
+                pixelStack[unchecked: pixelStackIndex] = UInt8(truncatingIfNeeded: firstCode)
+                pixelStackIndex += 1
 
-                        if nextAvailableCode & ((1 << currentCodeSize) - 1) == 0 {
-                            // We've reached the largest code possible for this size
-                            if nextAvailableCode < Self.maxStackSize {
-                                // So increase the code size by 1
-                                currentCodeSize += 1
-                            }
+                // This fix is based off of ImageSharp's LzwDecoder.cs:
+                // https://github.com/SixLabors/ImageSharp/blob/8899f23c1ddf8044d4dea7d5055386f684120761/src/ImageSharp/Formats/Gif/LzwDecoder.cs
+
+                // Fix for Gifs that have 'deferred clear code' as per here:
+                // https://bugzilla.mozilla.org/show_bug.cgi?id=55918
+                if nextAvailableCode < Self.maxStackSize {
+                    prefix[unchecked: nextAvailableCode] = previousCode & 0xFFFF
+                    suffix[unchecked: nextAvailableCode] = UInt8(firstCode & 0xFF)
+                    nextAvailableCode += 1
+
+                    if nextAvailableCode & ((1 << currentCodeSize) - 1) == 0 {
+                        // We've reached the largest code possible for this size
+                        if nextAvailableCode < Self.maxStackSize {
+                            // So increase the code size by 1
+                            currentCodeSize += 1
                         }
                     }
-
-                    previousCode = inCode
                 }
+
+                previousCode = inCode
 
                 // Pop all the pixels currently on the stack off, and add them to the
                 // return value
-                pixelStackIndex -= 1
-                pixelIndicesPointer[pixelIndex] = pixelStack[unchecked: pixelStackIndex]
-                pixelIndex += 1
-            }
+                repeat {
+                    pixelStackIndex -= 1
+                    pixelIndicesPointer[pixelIndex] = pixelStack[unchecked: pixelStackIndex]
+                    pixelIndex += 1
+                } while pixelStackIndex > 0
+            } while pixelIndex < pixelCount
         }
 
         if pixelIndex < pixelCount {

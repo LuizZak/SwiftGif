@@ -108,10 +108,7 @@ public struct GifFrame: Sendable {
         Self.mergeImages(
             imageData: &baseImage,
             logicalScreenDescriptor: logicalScreenDescriptor,
-            globalColorTable: globalColorTable,
             graphicControlExtension: graphicControlExtension,
-            previousFrame: previousFrame,
-            previousFrameBut1: previousFrameBut1,
             imageDescriptor: imageDescriptor,
             tbid: tableBasedImageData,
             activeColorTable: activeColorTable
@@ -124,10 +121,7 @@ public struct GifFrame: Sendable {
     static func mergeImages(
         imageData: inout ImageData,
         logicalScreenDescriptor: LogicalScreenDescriptor,
-        globalColorTable: ColorTable?,
         graphicControlExtension: GraphicControlExtension,
-        previousFrame: GifFrame?,
-        previousFrameBut1: GifFrame?,
         imageDescriptor: ImageDescriptor,
         tbid: TableBasedImageData,
         activeColorTable: ColorTable

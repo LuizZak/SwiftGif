@@ -203,21 +203,23 @@ public struct GifFrame: Sendable {
                             }
                         }
                     } else {
-                        for i in 0..<imageHeight {
-                            let pixelRowNumber = i + imageY
-                            if pixelRowNumber >= logicalHeight {
-                                break
-                            }
+                        let targetY = min(imageY + imageHeight, logicalHeight) - imageY
+                        var pixelRowNumber = imageY * logicalWidth
+                        var si = 0 // Data in source
 
-                            let k = pixelRowNumber * logicalWidth
-                            var dx = k + imageX // Start of line in dest
-                            let dlim = min(k + logicalWidth, dx + imageWidth) // End of dest line
+                        for _ in 0..<targetY {
+                            defer { pixelRowNumber += logicalWidth }
 
-                            var sx = i * imageWidth // Start of line in source
+                            var dx = pixelRowNumber + imageX // Start of line in dest
+                            let dlim = min(pixelRowNumber + logicalWidth, dx + imageWidth) // End of dest line
 
                             while dx < dlim {
-                                let indexInColorTable = Int(pixelIndices[sx])
-                                sx += 1
+                                defer {
+                                    si += 1
+                                    dx += 1
+                                }
+
+                                let indexInColorTable = Int(pixelIndices[si])
 
                                 // Set this pixel's color if its index isn't the transparent color
                                 // index, or if this frame doesn't have a transparent color
@@ -226,8 +228,6 @@ public struct GifFrame: Sendable {
                                         imageBuffer[dx] = colors[indexInColorTable]
                                     }
                                 }
-
-                                dx += 1
                             }
                         }
                     }

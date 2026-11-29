@@ -152,8 +152,9 @@ public struct GifFrame: Sendable {
                         var pass = 1
                         var interlaceRowIncrement = 8
                         var interlaceRowNumber = 0
+                        var sx = 0 // Index in source
 
-                        for i in 0..<imageHeight {
+                        for _ in 0..<imageHeight {
                             if interlaceRowNumber >= imageHeight {
                                 pass += 1
 
@@ -185,11 +186,13 @@ public struct GifFrame: Sendable {
                             var dx = k + imageX // Start of line in dest
                             let dlim = min(k + logicalWidth, dx + imageWidth) // End of dest line
 
-                            var sx = i * imageWidth // Start of line in source
-
                             while dx < dlim {
+                                defer {
+                                    sx += 1
+                                    dx += 1
+                                }
+
                                 let indexInColorTable = Int(pixelIndices[sx])
-                                sx += 1
 
                                 // Set this pixel's color if its index isn't the transparent color
                                 // index, or if this frame doesn't have a transparent color
@@ -198,14 +201,12 @@ public struct GifFrame: Sendable {
                                         imageBuffer[dx] = colors[indexInColorTable]
                                     }
                                 }
-
-                                dx += 1
                             }
                         }
                     } else {
                         let targetY = min(imageY + imageHeight, logicalHeight) - imageY
                         var pixelRowNumber = imageY * logicalWidth
-                        var si = 0 // Data in source
+                        var si = 0 // Index in source
 
                         for _ in 0..<targetY {
                             defer { pixelRowNumber += logicalWidth }

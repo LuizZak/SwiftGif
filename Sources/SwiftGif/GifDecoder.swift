@@ -64,6 +64,8 @@ public final class GifDecoder {
                 try decodeFrames()
             }
         try processFrames(decoded)
+
+        pendingFrames = []
     }
 
     func readContents(inputStream: ByteReaderStream) throws {
@@ -151,6 +153,7 @@ public final class GifDecoder {
 
     func decodeFramesSynchronously() throws -> [DecodedDeferredFrameData] {
         var result: [DecodedDeferredFrameData] = []
+        result.reserveCapacity(pendingFrames.count)
 
         for (i, pendingFrame) in pendingFrames.enumerated() {
             let decoded = try Self.decodeDeferredFrameData(pendingFrame, index: i)

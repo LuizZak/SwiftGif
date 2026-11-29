@@ -342,10 +342,10 @@ public struct GifFrame: Sendable {
                 } else {
                     backgroundColor = .black
                 }
-            }
 
-            // Adjust transparency
-            backgroundColor.alpha = 0
+                // Adjust transparency
+                backgroundColor.alpha = 0
+            }
 
             guard let previousFrame else {
                 break

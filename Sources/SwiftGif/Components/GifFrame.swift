@@ -213,27 +213,28 @@ public struct GifFrame: Sendable {
         tbid: TableBasedImageData,
         activeColorTable: ColorTable
     ) {
-        var pass = 1
-        var interlaceRowIncrement = 8
-        var interlaceRowNumber = 0
-        let hasTransparent = graphicControlExtension.hasTransparentColor
-        let transparentColor = graphicControlExtension.transparentColorIndex
-
-        let logicalWidth = logicalScreenDescriptor.screenSize.width
-        let logicalHeight = logicalScreenDescriptor.screenSize.height
-
-        let imageX = imageDescriptor.position.x
-        let imageY = imageDescriptor.position.y
-        let imageWidth = imageDescriptor.size.width
-        let imageHeight = imageDescriptor.size.height
-        let isInterlaced = imageDescriptor.isInterlaced
-        let pixelIndices = tbid.pixelIndices
-        let numColors = activeColorTable.tableSize
-        let colors = activeColorTable.intColors
-
         imageData.withUnsafeMutableUInt32Buffer { imageBuffer in
-            pixelIndices.withUnsafeBytes { pixelIndices in
-                colors.withUnsafeBufferPointer { colors in
+            tbid.pixelIndices.withUnsafeBytes { pixelIndices in
+                activeColorTable.intColors.withUnsafeBufferPointer { colors in
+                    var pass = 1
+                    var interlaceRowIncrement = 8
+                    var interlaceRowNumber = 0
+
+                    let hasTransparent = graphicControlExtension.hasTransparentColor
+                    let transparentColor = graphicControlExtension.transparentColorIndex
+
+                    let logicalWidth = logicalScreenDescriptor.screenSize.width
+                    let logicalHeight = logicalScreenDescriptor.screenSize.height
+
+                    let isInterlaced = imageDescriptor.isInterlaced
+
+                    let imageX = imageDescriptor.position.x
+                    let imageY = imageDescriptor.position.y
+                    let imageWidth = imageDescriptor.size.width
+                    let imageHeight = imageDescriptor.size.height
+
+                    let numColors = activeColorTable.tableSize
+
                     for i in 0..<imageHeight {
                         var pixelRowNumber = i
 

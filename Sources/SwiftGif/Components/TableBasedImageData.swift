@@ -41,12 +41,13 @@ struct TableBasedImageData: Sendable {
         // Initialize the block to an empty data block. This will be overwritten
         // first time through the loop with a data block read from the input
         // stream.
-        var block = DataBlock()
 
         var pixelIndex = 0
 
         try pixelIndices.withUnsafeMutableBytes { (pixelIndicesPointer: UnsafeMutableRawBufferPointer) in
             try pixelStack.withUnsafeMutableBytes { (pixelStack: UnsafeMutableRawBufferPointer) in
+                var block = DataBlock()
+
                 while pixelIndex < pixelCount {
                     if pixelStackIndex == 0 {
                         // There are no pixels in the stack at the moment so...

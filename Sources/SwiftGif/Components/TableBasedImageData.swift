@@ -41,10 +41,8 @@ struct TableBasedImageData: Sendable {
         // Initialize the block to an empty data block. This will be overwritten
         // first time through the loop with a data block read from the input
         // stream.
-
-        var pixelIndex = 0
-
         try pixelIndices.withUnsafeMutableBytes { (pixelIndicesPointer: UnsafeMutableRawBufferPointer) in
+            var pixelIndex = 0
             var block = DataBlock()
 
             repeat {
@@ -188,10 +186,10 @@ struct TableBasedImageData: Sendable {
                     pixelIndex += 1
                 } while pixelStackIndex > 0
             } while pixelIndex < pixelCount
-        }
 
-        if pixelIndex < pixelCount {
-            throw GifError.dataCorrupted()
+            if pixelIndex < pixelCount {
+                throw GifError.dataCorrupted()
+            }
         }
     }
 

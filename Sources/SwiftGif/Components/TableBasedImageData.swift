@@ -18,7 +18,7 @@ struct TableBasedImageData: Sendable {
         // Number of bytes still to be extracted from the current data block
         var bytesToExtract = 0
 
-        var prefix: [4096 of Int] = .init(repeating: 0)
+        var prefix: [4096 of UInt16] = .init(repeating: 0)
         var suffix: [4096 of UInt8] = .init(repeating: 0)
         var pixelStack: [4096 of UInt8] = .init(repeating: 0)
         var pixelStackIndex = 0
@@ -151,11 +151,12 @@ struct TableBasedImageData: Sendable {
             while code > clearCode {
                 pixelStack[unchecked: pixelStackIndex] = suffix[unchecked: code]
                 pixelStackIndex += 1
-                code = prefix[unchecked: code]
+                code = Int(prefix[unchecked: code])
             }
 
-            firstCode = Int(suffix[unchecked: code])
-            pixelStack[unchecked: pixelStackIndex] = UInt8(truncatingIfNeeded: firstCode)
+            let newFirstCode = suffix[unchecked: code]
+            firstCode = Int(newFirstCode)
+            pixelStack[unchecked: pixelStackIndex] = newFirstCode
             pixelStackIndex += 1
 
             // This fix is based off of ImageSharp's LzwDecoder.cs:
@@ -164,8 +165,8 @@ struct TableBasedImageData: Sendable {
             // Fix for Gifs that have 'deferred clear code' as per here:
             // https://bugzilla.mozilla.org/show_bug.cgi?id=55918
             if nextAvailableCode < Self.maxStackSize {
-                prefix[unchecked: nextAvailableCode] = previousCode & 0xFFFF
-                suffix[unchecked: nextAvailableCode] = UInt8(firstCode & 0xFF)
+                prefix[unchecked: nextAvailableCode] = UInt16(truncatingIfNeeded: previousCode)
+                suffix[unchecked: nextAvailableCode] = UInt8(truncatingIfNeeded: firstCode)
                 nextAvailableCode += 1
 
                 if nextAvailableCode & ((1 << currentCodeSize) - 1) == 0 {

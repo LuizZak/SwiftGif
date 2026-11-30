@@ -24,10 +24,14 @@ struct TableBasedImageData: Sendable {
 
         let lzwMinimumCodeSize = Int(try inputStream.readByte())
         let clearCode = Self.getClearCode(lzwMinimumCodeSize)
+        if clearCode > 4096 {
+            throw GifError.dataCorrupted()
+        }
         let endOfInformation = Self.getEndOfInformation(lzwMinimumCodeSize)
         var nextAvailableCode = clearCode &+ 2 // The next code to be added to the dictionary
         var previousCode = Self.nullCode
         var currentCodeSize = Self.getInitialCodeSize(lzwMinimumCodeSize)
+        var codeMask = Self.getMaximumPossibleCode(currentCodeSize)
 
         var code = 0
         while code < clearCode {
@@ -93,7 +97,7 @@ struct TableBasedImageData: Sendable {
 
             // Get the least significant bits from the read datum, up to the
             // maximum allowed by the current code size.
-            code = datum & Self.getMaximumPossibleCode(currentCodeSize: currentCodeSize)
+            code = datum & codeMask
 
             // Drop the bits we've just extracted from the datum
             datum &>>= currentCodeSize
@@ -119,6 +123,7 @@ struct TableBasedImageData: Sendable {
                 // this is an instruction to reset the decoder and empty the
                 // dictionary of codes.
                 currentCodeSize = Self.getInitialCodeSize(lzwMinimumCodeSize)
+                codeMask = Self.getMaximumPossibleCode(currentCodeSize)
                 nextAvailableCode = Self.getClearCode(lzwMinimumCodeSize) &+ 2
                 previousCode = Self.nullCode
 
@@ -183,11 +188,12 @@ struct TableBasedImageData: Sendable {
                 suffix[unchecked: nextAvailableCode] = UInt8(truncatingIfNeeded: firstCode)
                 nextAvailableCode &+= 1
 
-                if nextAvailableCode & ((1 &<< currentCodeSize) &- 1) == 0 {
+                if nextAvailableCode & codeMask == 0 {
                     // We've reached the largest code possible for this size
                     if nextAvailableCode < Self.maxStackSize {
                         // So increase the code size by 1
                         currentCodeSize &+= 1
+                        codeMask = Self.getMaximumPossibleCode(currentCodeSize)
                     }
                 }
             }
@@ -228,7 +234,7 @@ struct TableBasedImageData: Sendable {
     // all bits in the code are set to 1.
     // This is used as a bitmask to extract the correct number of least
     // significant bits from the datum to form a code.
-    static func getMaximumPossibleCode<Integer: BinaryInteger>(currentCodeSize: Integer) -> Integer {
+    static func getMaximumPossibleCode<Integer: BinaryInteger>(_ currentCodeSize: Integer) -> Integer {
         (1 << currentCodeSize) - 1
     }
 }

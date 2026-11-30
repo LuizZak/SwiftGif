@@ -76,7 +76,7 @@ struct TableBasedImageData: Sendable {
 
                 // Append the contents of the current byte in the data block
                 // to the beginning of the datum
-                datum += Int(block[indexInDataBlock]) << meaningfulBitsInDatum
+                datum |= Int(block[indexInDataBlock]) << meaningfulBitsInDatum
 
                 // So we've now got 8 more bits of information in the datum.
                 meaningfulBitsInDatum += 8

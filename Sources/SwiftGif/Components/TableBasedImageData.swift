@@ -154,7 +154,7 @@ struct TableBasedImageData: Sendable {
                 code = prefix[unchecked: code]
             }
 
-            firstCode = Int(suffix[unchecked: code] & 0xFF)
+            firstCode = Int(suffix[unchecked: code])
             pixelStack[unchecked: pixelStackIndex] = UInt8(truncatingIfNeeded: firstCode)
             pixelStackIndex += 1
 

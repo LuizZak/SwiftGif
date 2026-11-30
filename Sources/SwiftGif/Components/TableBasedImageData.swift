@@ -25,14 +25,14 @@ struct TableBasedImageData: Sendable {
         let lzwMinimumCodeSize = Int(try inputStream.readByte())
         let clearCode = Self.getClearCode(lzwMinimumCodeSize)
         let endOfInformation = Self.getEndOfInformation(lzwMinimumCodeSize)
-        var nextAvailableCode = clearCode + 2 // The next code to be added to the dictionary
+        var nextAvailableCode = clearCode &+ 2 // The next code to be added to the dictionary
         var previousCode = Self.nullCode
         var currentCodeSize = Self.getInitialCodeSize(lzwMinimumCodeSize)
 
         var code = 0
         while code < clearCode {
             suffix[unchecked: code] = UInt8(code)
-            code += 1
+            code &+= 1
         }
 
         // MARK: - Decompress LZW image data
@@ -75,17 +75,17 @@ struct TableBasedImageData: Sendable {
 
                 // Append the contents of the current byte in the data block
                 // to the beginning of the datum
-                datum |= Int(block[indexInDataBlock]) << meaningfulBitsInDatum
+                datum |= Int(block[indexInDataBlock]) &<< meaningfulBitsInDatum
 
                 // So we've now got 8 more bits of information in the datum.
-                meaningfulBitsInDatum += 8
+                meaningfulBitsInDatum &+= 8
 
                 // Point to the next byte in the data block
-                indexInDataBlock += 1
+                indexInDataBlock &+= 1
 
                 // We've got one less byte still to read from the data block
                 // now.
-                bytesToExtract -= 1
+                bytesToExtract &-= 1
 
                 // And carry on reading through the data block
                 continue
@@ -96,10 +96,10 @@ struct TableBasedImageData: Sendable {
             code = datum & Self.getMaximumPossibleCode(currentCodeSize: currentCodeSize)
 
             // Drop the bits we've just extracted from the datum
-            datum >>= currentCodeSize
+            datum &>>= currentCodeSize
 
             // Reduce the count of meaningful bits held in the datum
-            meaningfulBitsInDatum -= currentCodeSize
+            meaningfulBitsInDatum &-= currentCodeSize
 
             if code == endOfInformation {
                 // We've reached an explicit marker for the end of the image
@@ -119,7 +119,7 @@ struct TableBasedImageData: Sendable {
                 // this is an instruction to reset the decoder and empty the
                 // dictionary of codes.
                 currentCodeSize = Self.getInitialCodeSize(lzwMinimumCodeSize)
-                nextAvailableCode = Self.getClearCode(lzwMinimumCodeSize) + 2
+                nextAvailableCode = Self.getClearCode(lzwMinimumCodeSize) &+ 2
                 previousCode = Self.nullCode
 
                 // Carry on reading from the input stream
@@ -136,7 +136,7 @@ struct TableBasedImageData: Sendable {
                 // There's no previously read code in memory yet, so get pixel
                 // index for the current code and add it to the stack.
                 pixelStack[unchecked: pixelStackIndex] = suffix[unchecked: code]
-                pixelStackIndex += 1
+                pixelStackIndex &+= 1
                 previousCode = code
                 firstCode = code
 
@@ -147,13 +147,13 @@ struct TableBasedImageData: Sendable {
             let inCode = code
             if code == nextAvailableCode {
                 pixelStack[unchecked: pixelStackIndex] = UInt8(truncatingIfNeeded: firstCode)
-                pixelStackIndex += 1
+                pixelStackIndex &+= 1
                 code = previousCode
             }
 
             while code > clearCode {
                 pixelStack[unchecked: pixelStackIndex] = suffix[unchecked: code]
-                pixelStackIndex += 1
+                pixelStackIndex &+= 1
                 code = Int(prefix[unchecked: code])
             }
 
@@ -163,14 +163,14 @@ struct TableBasedImageData: Sendable {
             // Since the value is going to be popped right away, just insert it
             // directly into the pixel indices output array.
             pixelIndicesPointer[unchecked: pixelIndex] = newFirstCode
-            pixelIndex += 1
+            pixelIndex &+= 1
 
             // Pop all the pixels currently on the stack off, and add them to the
             // return value
             while pixelStackIndex > 0 {
-                pixelStackIndex -= 1
+                pixelStackIndex &-= 1
                 pixelIndicesPointer[unchecked: pixelIndex] = pixelStack[unchecked: pixelStackIndex]
-                pixelIndex += 1
+                pixelIndex &+= 1
             }
 
             // This fix is based off of ImageSharp's LzwDecoder.cs:
@@ -181,13 +181,13 @@ struct TableBasedImageData: Sendable {
             if nextAvailableCode < Self.maxStackSize {
                 prefix[unchecked: nextAvailableCode] = UInt16(truncatingIfNeeded: previousCode)
                 suffix[unchecked: nextAvailableCode] = UInt8(truncatingIfNeeded: firstCode)
-                nextAvailableCode += 1
+                nextAvailableCode &+= 1
 
-                if nextAvailableCode & ((1 << currentCodeSize) - 1) == 0 {
+                if nextAvailableCode & ((1 &<< currentCodeSize) &- 1) == 0 {
                     // We've reached the largest code possible for this size
                     if nextAvailableCode < Self.maxStackSize {
                         // So increase the code size by 1
-                        currentCodeSize += 1
+                        currentCodeSize &+= 1
                     }
                 }
             }

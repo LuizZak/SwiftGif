@@ -9,7 +9,6 @@ struct TableBasedImageData: Sendable {
     init(inputStream: ByteReaderStream, pixelCount: Int) throws {
         pixelIndices = Data(count: pixelCount)
 
-        var inCode = 0
         var datum = 0 // Temporary storage for codes read from the input stream
         var meaningfulBitsInDatum = 0 // Number of bits of useful information held in the datum variable
         var firstCode = 0 // First code read from the stream since last clear code
@@ -141,7 +140,7 @@ struct TableBasedImageData: Sendable {
                 continue
             }
 
-            inCode = code
+            let inCode = code
             if code == nextAvailableCode {
                 pixelStack[unchecked: pixelStackIndex] = UInt8(truncatingIfNeeded: firstCode)
                 pixelStackIndex += 1
@@ -156,8 +155,19 @@ struct TableBasedImageData: Sendable {
 
             let newFirstCode = suffix[unchecked: code]
             firstCode = Int(newFirstCode)
-            pixelStack[unchecked: pixelStackIndex] = newFirstCode
-            pixelStackIndex += 1
+
+            // Since the value is going to be popped right away, just insert it
+            // directly into the pixel indices output array.
+            pixelIndicesPointer[unchecked: pixelIndex] = newFirstCode
+            pixelIndex += 1
+
+            // Pop all the pixels currently on the stack off, and add them to the
+            // return value
+            while pixelStackIndex > 0 {
+                pixelStackIndex -= 1
+                pixelIndicesPointer[unchecked: pixelIndex] = pixelStack[unchecked: pixelStackIndex]
+                pixelIndex += 1
+            }
 
             // This fix is based off of ImageSharp's LzwDecoder.cs:
             // https://github.com/SixLabors/ImageSharp/blob/8899f23c1ddf8044d4dea7d5055386f684120761/src/ImageSharp/Formats/Gif/LzwDecoder.cs
@@ -179,14 +189,6 @@ struct TableBasedImageData: Sendable {
             }
 
             previousCode = inCode
-
-            // Pop all the pixels currently on the stack off, and add them to the
-            // return value
-            repeat {
-                pixelStackIndex -= 1
-                pixelIndicesPointer[unchecked: pixelIndex] = pixelStack[unchecked: pixelStackIndex]
-                pixelIndex += 1
-            } while pixelStackIndex > 0
         } while pixelIndex < pixelCount
 
         if pixelIndex < pixelCount {

@@ -127,6 +127,10 @@ struct TableBasedImageData: Sendable {
             }
 
             if previousCode == Self.nullCode {
+                if code >= Self.maxStackSize {
+                    throw GifError.dataCorrupted()
+                }
+
                 // This is the first code read since the start of the image
                 // data or the most recent clear code.
                 // There's no previously read code in memory yet, so get pixel

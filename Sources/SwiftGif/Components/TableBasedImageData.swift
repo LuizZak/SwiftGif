@@ -203,17 +203,17 @@ struct TableBasedImageData: Sendable {
     // if a new data stream was starting.
     // Encoders should output a Clear code as the first code of each image
     // data stream.
-    static func getClearCode(_ lzwMinimumCodeSize: Int) -> Int {
+    static func getClearCode<Integer: BinaryInteger>(_ lzwMinimumCodeSize: Integer) -> Integer {
         1 << lzwMinimumCodeSize
     }
 
     // Gets the size in bits of the first code to add to the dictionary.
-    static func getInitialCodeSize(_ lzwMinimumCodeSize: Int) -> Int {
+    static func getInitialCodeSize<Integer: BinaryInteger>(_ lzwMinimumCodeSize: Integer) -> Integer {
         lzwMinimumCodeSize + 1
     }
 
     // Gets the code which explicitly marks the end of the image data in the stream.
-    static func getEndOfInformation(_ lzwMinimumCodeSize: Int) -> Int {
+    static func getEndOfInformation<Integer: BinaryInteger>(_ lzwMinimumCodeSize: Integer) -> Integer {
         getClearCode(lzwMinimumCodeSize) + 1
     }
 
@@ -221,7 +221,7 @@ struct TableBasedImageData: Sendable {
     // all bits in the code are set to 1.
     // This is used as a bitmask to extract the correct number of least
     // significant bits from the datum to form a code.
-    static func getMaximumPossibleCode(currentCodeSize: Int) -> Int {
+    static func getMaximumPossibleCode<Integer: BinaryInteger>(currentCodeSize: Integer) -> Integer {
         (1 << currentCodeSize) - 1
     }
 }

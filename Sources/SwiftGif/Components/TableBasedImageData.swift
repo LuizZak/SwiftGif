@@ -28,10 +28,6 @@ struct TableBasedImageData: Sendable {
         }
 
         let clearCode = Self.getClearCode(lzwMinimumCodeSize)
-        if clearCode > 4096 {
-            throw GifError.dataCorrupted()
-        }
-
         let endOfInformation = Self.getEndOfInformation(lzwMinimumCodeSize)
         var nextAvailableCode = clearCode &+ 2 // The next code to be added to the dictionary
         var previousCode = Self.nullCode

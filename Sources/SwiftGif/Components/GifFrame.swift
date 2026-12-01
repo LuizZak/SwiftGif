@@ -32,30 +32,6 @@ public struct GifFrame: Sendable {
     public var graphicControlExtension: GraphicControlExtension
 
     init(
-        index: Int,
-        image: ImageData,
-        delay: Int,
-        expectsUserInput: Bool,
-        localColorTable: ColorTable? = nil,
-        imageDescriptor: ImageDescriptor,
-        backgroundColor: Color,
-        logicalScreenDescriptor: LogicalScreenDescriptor,
-        globalColorTable: ColorTable? = nil,
-        graphicControlExtension: GraphicControlExtension
-    ) {
-        self.index = index
-        self.image = image
-        self.delay = delay
-        self.expectsUserInput = expectsUserInput
-        self.localColorTable = localColorTable
-        self.imageDescriptor = imageDescriptor
-        self.backgroundColor = backgroundColor
-        self.logicalScreenDescriptor = logicalScreenDescriptor
-        self.globalColorTable = globalColorTable
-        self.graphicControlExtension = graphicControlExtension
-    }
-
-    init(
         imageDescriptor: ImageDescriptor,
         logicalScreenDescriptor: LogicalScreenDescriptor,
         globalColorTable: ColorTable?,
@@ -147,7 +123,7 @@ public struct GifFrame: Sendable {
                 var pass = 1
                 var interlaceRowIncrement = 8
                 var interlaceRowNumber = 0
-                var sx = 0 // Index in source
+                var si = 0 // Index in source
 
                 for _ in 0..<imageHeight {
                     if interlaceRowNumber >= imageHeight {
@@ -183,17 +159,17 @@ public struct GifFrame: Sendable {
 
                     while dx < dlim {
                         defer {
-                            sx += 1
+                            si += 1
                             dx += 1
                         }
 
-                        let indexInColorTable = Int(pixelIndices[sx])
+                        let indexInColorTable = Int(pixelIndices[si])
 
                         // Set this pixel's color if its index isn't the transparent color
                         // index, or if this frame doesn't have a transparent color
                         if !hasTransparent || indexInColorTable != transparentColor {
                             if indexInColorTable < numColors {
-                                imageBuffer[dx] = colors[indexInColorTable]
+                                imageBuffer[dx] = colors[unchecked: indexInColorTable]
                             }
                         }
                     }
@@ -221,7 +197,7 @@ public struct GifFrame: Sendable {
                             // Set this pixel's color if its index isn't the transparent color
                             // index, or if this frame doesn't have a transparent color
                             if indexInColorTable != transparentColor && indexInColorTable < numColors {
-                                imageBuffer[dx] = colors[indexInColorTable]
+                                imageBuffer[dx] = colors[unchecked: indexInColorTable]
                             }
                         }
                     } else {
@@ -234,7 +210,7 @@ public struct GifFrame: Sendable {
                             let indexInColorTable = Int(pixelIndices[si])
 
                             if indexInColorTable < numColors {
-                                imageBuffer[dx] = colors[indexInColorTable]
+                                imageBuffer[dx] = colors[unchecked: indexInColorTable]
                             }
                         }
                     }
@@ -292,9 +268,9 @@ public struct GifFrame: Sendable {
                 let startX = previousFrame.imageDescriptor.position.x
 
                 let minY = previousFrame.imageDescriptor.position.y
-                let maxY = previousFrame.imageDescriptor.position.y + previousFrame.imageDescriptor.size.height
+                let maxY = min(lsd.screenSize.height, previousFrame.imageDescriptor.position.y + previousFrame.imageDescriptor.size.height)
 
-                let imageWidth = baseImage.size.width
+                let imageWidth = lsd.screenSize.width
                 let width = min(previousFrame.imageDescriptor.size.width, imageWidth - startX)
 
                 baseImage.withUnsafeMutableUInt32Buffer { pointer in

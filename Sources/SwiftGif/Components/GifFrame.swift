@@ -127,102 +127,114 @@ public struct GifFrame: Sendable {
         activeColorTable: ColorTable
     ) {
         imageData.withUnsafeMutableUInt32Buffer { imageBuffer in
-            tbid.pixelIndices.withUnsafeBytes { pixelIndices in
-                activeColorTable.intColors.withUnsafeBufferPointer { colors in
-                    let hasTransparent = graphicControlExtension.hasTransparentColor
-                    let transparentColor = graphicControlExtension.transparentColorIndex
+            let pixelIndices = tbid.pixelIndices.span
+            let colors = activeColorTable.intColors.span
 
-                    let logicalWidth = logicalScreenDescriptor.screenSize.width
-                    let logicalHeight = logicalScreenDescriptor.screenSize.height
+            let hasTransparent = graphicControlExtension.hasTransparentColor
+            let transparentColor = graphicControlExtension.transparentColorIndex
 
-                    let imageX = imageDescriptor.position.x
-                    let imageY = imageDescriptor.position.y
-                    let imageWidth = imageDescriptor.size.width
-                    let imageHeight = imageDescriptor.size.height
+            let logicalWidth = logicalScreenDescriptor.screenSize.width
+            let logicalHeight = logicalScreenDescriptor.screenSize.height
 
-                    let numColors = activeColorTable.tableSize
+            let imageX = imageDescriptor.position.x
+            let imageY = imageDescriptor.position.y
+            let imageWidth = imageDescriptor.size.width
+            let imageHeight = imageDescriptor.size.height
 
-                    if imageDescriptor.isInterlaced {
-                        var pass = 1
-                        var interlaceRowIncrement = 8
-                        var interlaceRowNumber = 0
-                        var sx = 0 // Index in source
+            let numColors = activeColorTable.tableSize
 
-                        for _ in 0..<imageHeight {
-                            if interlaceRowNumber >= imageHeight {
-                                pass += 1
+            if imageDescriptor.isInterlaced {
+                var pass = 1
+                var interlaceRowIncrement = 8
+                var interlaceRowNumber = 0
+                var sx = 0 // Index in source
 
-                                switch pass {
-                                case 2:
-                                    interlaceRowNumber = 4
+                for _ in 0..<imageHeight {
+                    if interlaceRowNumber >= imageHeight {
+                        pass += 1
 
-                                case 3:
-                                    interlaceRowNumber = 2
-                                    interlaceRowIncrement = 4
+                        switch pass {
+                        case 2:
+                            interlaceRowNumber = 4
 
-                                case 4:
-                                    interlaceRowNumber = 1
-                                    interlaceRowIncrement = 2
+                        case 3:
+                            interlaceRowNumber = 2
+                            interlaceRowIncrement = 4
 
-                                default:
-                                    break
-                                }
+                        case 4:
+                            interlaceRowNumber = 1
+                            interlaceRowIncrement = 2
+
+                        default:
+                            break
+                        }
+                    }
+
+                    let pixelRowNumber = interlaceRowIncrement + imageY
+                    interlaceRowNumber += interlaceRowIncrement
+
+                    if pixelRowNumber >= logicalHeight {
+                        continue
+                    }
+
+                    let k = pixelRowNumber * logicalWidth
+                    var dx = k + imageX // Start of line in dest
+                    let dlim = min(k + logicalWidth, dx + imageWidth) // End of dest line
+
+                    while dx < dlim {
+                        defer {
+                            sx += 1
+                            dx += 1
+                        }
+
+                        let indexInColorTable = Int(pixelIndices[sx])
+
+                        // Set this pixel's color if its index isn't the transparent color
+                        // index, or if this frame doesn't have a transparent color
+                        if !hasTransparent || indexInColorTable != transparentColor {
+                            if indexInColorTable < numColors {
+                                imageBuffer[dx] = colors[indexInColorTable]
+                            }
+                        }
+                    }
+                }
+            } else {
+                let targetY = min(imageY + imageHeight, logicalHeight) - imageY
+                var pixelRowNumber = imageY * logicalWidth
+                var si = 0 // Index in source
+
+                for _ in 0..<targetY {
+                    defer { pixelRowNumber += logicalWidth }
+
+                    var dx = pixelRowNumber + imageX // Start of line in dest
+                    let dlim = min(pixelRowNumber + logicalWidth, dx + imageWidth) // End of dest line
+
+                    if hasTransparent {
+                        while dx < dlim {
+                            defer {
+                                si += 1
+                                dx += 1
                             }
 
-                            let pixelRowNumber = interlaceRowIncrement + imageY
-                            interlaceRowNumber += interlaceRowIncrement
+                            let indexInColorTable = Int(pixelIndices[si])
 
-                            if pixelRowNumber >= logicalHeight {
-                                continue
-                            }
-
-                            let k = pixelRowNumber * logicalWidth
-                            var dx = k + imageX // Start of line in dest
-                            let dlim = min(k + logicalWidth, dx + imageWidth) // End of dest line
-
-                            while dx < dlim {
-                                defer {
-                                    sx += 1
-                                    dx += 1
-                                }
-
-                                let indexInColorTable = Int(pixelIndices[sx])
-
-                                // Set this pixel's color if its index isn't the transparent color
-                                // index, or if this frame doesn't have a transparent color
-                                if !hasTransparent || indexInColorTable != transparentColor {
-                                    if indexInColorTable < numColors {
-                                        imageBuffer[dx] = colors[indexInColorTable]
-                                    }
-                                }
+                            // Set this pixel's color if its index isn't the transparent color
+                            // index, or if this frame doesn't have a transparent color
+                            if indexInColorTable != transparentColor && indexInColorTable < numColors {
+                                imageBuffer[dx] = colors[indexInColorTable]
                             }
                         }
                     } else {
-                        let targetY = min(imageY + imageHeight, logicalHeight) - imageY
-                        var pixelRowNumber = imageY * logicalWidth
-                        var si = 0 // Index in source
+                        while dx < dlim {
+                            defer {
+                                si += 1
+                                dx += 1
+                            }
 
-                        for _ in 0..<targetY {
-                            defer { pixelRowNumber += logicalWidth }
+                            let indexInColorTable = Int(pixelIndices[si])
 
-                            var dx = pixelRowNumber + imageX // Start of line in dest
-                            let dlim = min(pixelRowNumber + logicalWidth, dx + imageWidth) // End of dest line
-
-                            while dx < dlim {
-                                defer {
-                                    si += 1
-                                    dx += 1
-                                }
-
-                                let indexInColorTable = Int(pixelIndices[si])
-
-                                // Set this pixel's color if its index isn't the transparent color
-                                // index, or if this frame doesn't have a transparent color
-                                if !hasTransparent || indexInColorTable != transparentColor {
-                                    if indexInColorTable < numColors {
-                                        imageBuffer[dx] = colors[indexInColorTable]
-                                    }
-                                }
+                            if indexInColorTable < numColors {
+                                imageBuffer[dx] = colors[indexInColorTable]
                             }
                         }
                     }

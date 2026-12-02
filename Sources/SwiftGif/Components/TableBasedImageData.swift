@@ -45,10 +45,10 @@ struct TableBasedImageData: Sendable {
         // Initialize the block to an empty data block. This will be overwritten
         // first time through the loop with a data block read from the input
         // stream.
-        var pixelIndicesPointer = pixelIndices.mutableSpan
-
-        var pixelIndex = 0
         var block = DataBlock()
+
+        var pixelIndicesPointer = pixelIndices.mutableSpan
+        var pixelIndex = 0
 
         repeat {
             // There are no pixels in the stack at the moment so...

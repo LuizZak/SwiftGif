@@ -15,12 +15,15 @@ public struct DataBlock: Sendable {
     public var blockSize: Int
     public var data: Data
 
+    @inlinable
     public var isTooShort: Bool {
         blockSize > data.count
     }
+    @inlinable
     public var actualBlockSize: Int {
         data.count
     }
+    @inlinable
     public subscript(index: Int) -> UInt8 {
         data[data.startIndex + index]
     }

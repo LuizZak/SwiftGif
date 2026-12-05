@@ -1,5 +1,5 @@
 /// Represents an internal color table color value as an ARGB color value.
-public struct Color: Hashable, Sendable {
+public struct Color: Hashable, Sendable, BitwiseCopyable {
     public static let transparentBlack: Color = Color(hex: 0x00000000)
     public static let black: Color = Color(hex: 0xFF000000)
 
@@ -13,10 +13,15 @@ public struct Color: Hashable, Sendable {
         (UInt32(alpha) << 24) | (UInt32(red) << 16) | (UInt32(green) << 8) | UInt32(blue)
     }
 
+    /// Returns the value of this color as a 32-bit integer BGRA color value.
+    public var asBGRA: UInt32 {
+        (UInt32(blue) << 24) | (UInt32(green) << 16) | (UInt32(red) << 8) | UInt32(alpha)
+    }
+
     public init(hex: UInt32) {
-        alpha = UInt8((hex >> 24) & 0xFF)
-        red = UInt8((hex >> 16) & 0xFF)
-        green = UInt8((hex >> 8) & 0xFF)
-        blue = UInt8(hex & 0xFF)
+        blue = UInt8(truncatingIfNeeded: hex)
+        green = UInt8(truncatingIfNeeded: hex >> 8)
+        red = UInt8(truncatingIfNeeded: hex >> 16)
+        alpha = UInt8(truncatingIfNeeded: hex >> 24)
     }
 }

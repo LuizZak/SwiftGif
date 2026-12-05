@@ -23,7 +23,7 @@ struct TableBasedImageData: Sendable {
         var pixelStackIndex = 0
 
         let lzwMinimumCodeSize = Int(try inputStream.readByte())
-        if lzwMinimumCodeSize < 2 || lzwMinimumCodeSize > 12 {
+        if lzwMinimumCodeSize < 2 || lzwMinimumCodeSize > 12 || inputStream.isEof {
             throw GifError.dataCorrupted()
         }
 
@@ -45,10 +45,11 @@ struct TableBasedImageData: Sendable {
         // Initialize the block to an empty data block. This will be overwritten
         // first time through the loop with a data block read from the input
         // stream.
-        var block = DataBlock()
-
         var pixelIndicesPointer = pixelIndices.mutableSpan
         var pixelIndex = 0
+
+        let dataPointer = inputStream.data.bytes
+        var offset = 1
 
         repeat {
             // There are no pixels in the stack at the moment so...
@@ -59,14 +60,15 @@ struct TableBasedImageData: Sendable {
                 if bytesToExtract == 0 {
                     // Then we've extracted all the bytes from the current
                     // data block, so...
+                    let expectedCount = Int(dataPointer[unchecked: offset])
+                    offset += 1
 
-                    block = try DataBlock(inputStream: inputStream)
-                    bytesToExtract = block.actualBlockSize
+                    bytesToExtract = min(offset + expectedCount, inputStream.count) - offset
 
                     // Point to the first byte in the new data block
                     indexInDataBlock = 0
 
-                    if block.isTooShort {
+                    if expectedCount < bytesToExtract {
                         // Then we've reached the end of the stream prematurely
                         break
                     }
@@ -80,7 +82,8 @@ struct TableBasedImageData: Sendable {
 
                 // Append the contents of the current byte in the data block
                 // to the beginning of the datum
-                datum |= Int(block[indexInDataBlock]) &<< meaningfulBitsInDatum
+                datum |= Int(dataPointer[unchecked: offset]) &<< meaningfulBitsInDatum
+                offset += 1
 
                 // So we've now got 8 more bits of information in the datum.
                 meaningfulBitsInDatum &+= 8
@@ -189,13 +192,11 @@ struct TableBasedImageData: Sendable {
                 suffix[unchecked: nextAvailableCode] = UInt8(truncatingIfNeeded: firstCode)
                 nextAvailableCode &+= 1
 
-                if nextAvailableCode & codeMask == 0 {
-                    // We've reached the largest code possible for this size
-                    if nextAvailableCode < Self.maxStackSize {
-                        // So increase the code size by 1
-                        currentCodeSize &+= 1
-                        codeMask = Self.getMaximumPossibleCode(currentCodeSize)
-                    }
+                // We've reached the largest code possible for this size
+                if nextAvailableCode & codeMask == 0 && nextAvailableCode < Self.maxStackSize {
+                    // So increase the code size by 1
+                    currentCodeSize &+= 1
+                    codeMask = Self.getMaximumPossibleCode(currentCodeSize)
                 }
             }
 

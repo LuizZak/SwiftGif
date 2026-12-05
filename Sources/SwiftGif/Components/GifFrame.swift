@@ -260,11 +260,14 @@ public struct GifFrame: Sendable {
             }
 
             let colorArgb = backgroundColor.asARGB
-            var baseImage = previousFrame.image.copy()
+            var baseImage: ImageData
 
             if previousFrame.imageDescriptor.position == Point.zero && previousFrame.imageDescriptor.size == lsd.screenSize {
+                baseImage = ImageData(size: lsd.screenSize)
                 baseImage.fill(argb: colorArgb)
             } else {
+                baseImage = previousFrame.image.copy()
+
                 let startX = previousFrame.imageDescriptor.position.x
 
                 let minY = previousFrame.imageDescriptor.position.y

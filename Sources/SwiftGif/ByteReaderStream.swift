@@ -12,6 +12,10 @@ final class ByteReaderStream {
         index >= data.count
     }
 
+    var count: Int {
+        data.count
+    }
+
     init(data: Data) {
         self.data = data
     }

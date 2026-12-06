@@ -163,7 +163,7 @@ public struct GifFrame: Sendable {
                             dx += 1
                         }
 
-                        let indexInColorTable = Int(pixelIndices[si])
+                        let indexInColorTable = Int(pixelIndices[unchecked: si])
 
                         // Set this pixel's color if its index isn't the transparent color
                         // index, or if this frame doesn't have a transparent color
@@ -192,7 +192,7 @@ public struct GifFrame: Sendable {
                                 dx += 1
                             }
 
-                            let indexInColorTable = Int(pixelIndices[si])
+                            let indexInColorTable = Int(pixelIndices[unchecked: si])
 
                             // Set this pixel's color if its index isn't the transparent color
                             // index, or if this frame doesn't have a transparent color
@@ -207,7 +207,7 @@ public struct GifFrame: Sendable {
                                 dx += 1
                             }
 
-                            let indexInColorTable = Int(pixelIndices[si])
+                            let indexInColorTable = Int(pixelIndices[unchecked: si])
 
                             if indexInColorTable < numColors {
                                 imageBuffer[dx] = colors[unchecked: indexInColorTable]
